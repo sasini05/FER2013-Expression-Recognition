@@ -1,0 +1,29 @@
+
+experiment_name: baseline
+description: "3 conv blocks (32/64/128 filters), ReLU, max-pooling, FC-256; Adam lr=0.001; no regularisation"
+seed: 42
+
+data:
+  data_dir: data/fer2013          # overridden on Colab with --data-dir
+  batch_size: 64
+  num_workers: 2                  # DataLoader worker processes (smoke test forces 0)
+  augmentation: none              # none | standard
+
+model:
+  name: fer_cnn
+  channels: [32, 64, 128]         # filters in each conv block (each block ends with 2x2 max-pooling)
+  convs_per_block: 1              # conv layers per block
+  batch_norm: false
+  conv_dropout: 0.0               # dropout after each conv block (0 = off)
+  fc_units: 256                   # neurons in the hidden fully connected layer
+  fc_dropout: 0.0                 # dropout before the output layer (0 = off)
+
+training:
+  epochs: 40                      # fixed budget, identical for every experiment
+  optimizer: adam                 # adam | adamw | sgd
+  learning_rate: 0.001
+  weight_decay: 0.0
+  momentum: 0.9                   # used only by sgd
+  scheduler: none                 # none | cosine | step | plateau
+  class_weights: false            # true = class-weighted cross-entropy (experiment E3)
+  early_stopping_patience: null   # null = train all epochs; the best epoch is still kept
