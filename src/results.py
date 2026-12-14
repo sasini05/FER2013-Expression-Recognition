@@ -177,3 +177,44 @@ def top_confusions_over_seeds(run_dirs, k: int = 8) -> pd.DataFrame:
     table = top_confusions(np.concatenate(y_true), np.concatenate(y_pred), k=k)
     table["count"] = (table["count"] / len(run_dirs)).round(1)
     return table.rename(columns={"count": "mean_count_per_run"})
+
+
+
+
+# ---------------------------------------------------------------------------
+# Phase 5: comparing experiments
+# ---------------------------------------------------------------------------
+COMPARISON_METRICS = ["val_accuracy", "val_macro_precision", "val_macro_recall", "val_macro_f1",
+                      "val_loss", "best_epoch", "training_minutes"]
+
+
+def summarise_experiments(seed_table: pd.DataFrame, reference: str,
+                          metrics=COMPARISON_METRICS, key: str = "val_macro_f1") -> pd.DataFrame:
+    """One row per experiment: mean and std of each metric, plus the change vs the reference.
+
+    'clear_improvement' is True only if the WORST seed of the experiment beats the BEST
+    seed of the reference on `key` (the seed ranges do not overlap). This simple rule,
+    fixed before looking at the results, decides which strategies enter the combined model.
+    """
+    order = list(dict.fromkeys(seed_table["experiment"]))            # keep the given order
+    grouped = seed_table.groupby("experiment")
+    rows = []
+    reference_values = seed_table.loc[seed_table["experiment"] == reference, key]
+    for experiment in order:
+        values = grouped.get_group(experiment)
+        row = {"experiment": experiment, "n_seeds": len(values)}
+        for metric in metrics:
+            row[f"{metric}_mean"] = values[metric].mean()
+            row[f"{metric}_std"] = values[metric].std()
+        row[f"delta_{key}"] = values[key].mean() - reference_values.mean()
+        row["clear_improvement"] = (experiment != reference
+                                    and values[key].min() > reference_values.max())
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("experiment").round(4)
+
+
+def per_class_comparison(run_dirs_by_experiment: dict, metric: str = "f1") -> pd.DataFrame:
+    """Rows = experiments, columns = classes, values = mean per-class `metric` over seeds."""
+    table = {experiment: per_class_summary(run_dirs)[f"{metric}_mean"]
+             for experiment, run_dirs in run_dirs_by_experiment.items()}
+    return pd.DataFrame(table).T[CLASS_NAMES].round(4)

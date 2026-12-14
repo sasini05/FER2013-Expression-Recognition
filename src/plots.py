@@ -265,3 +265,100 @@ def plot_confidence_histogram(predictions: pd.DataFrame,
     style_axes(ax)
     fig.tight_layout()
     return fig
+
+
+
+# ===========================================================================
+# Phase 5: comparing experiments
+# ===========================================================================
+REFERENCE_COLOR = "#555555"
+EXPERIMENT_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2",
+                     "#ec4647"]
+
+
+def plot_experiment_comparison(seed_table: pd.DataFrame, reference: str, metric: str = "val_macro_f1",
+                               ylabel: str = "Validation macro-F1",
+                               title: str = "Experiment comparison (mean ± std over seeds)"):
+    """Bar per experiment (mean), error bar (std), dots (individual seeds), dashed reference line."""
+    experiments = list(dict.fromkeys(seed_table["experiment"]))
+    stats = seed_table.groupby("experiment")[metric].agg(["mean", "std"]).reindex(experiments)
+    x = np.arange(len(experiments))
+    colors = [REFERENCE_COLOR if e == reference else SERIES_COLORS[0] for e in experiments]
+
+    fig, ax = plt.subplots(figsize=(max(8, 1.4 * len(experiments)), 4.8))
+    ax.bar(x, stats["mean"], 0.6, yerr=stats["std"].fillna(0), capsize=4, color=colors,
+           error_kw={"elinewidth": 1, "ecolor": "#333333"})
+    for i, experiment in enumerate(experiments):
+        seeds = seed_table.loc[seed_table["experiment"] == experiment, metric]
+        ax.scatter(np.full(len(seeds), i), seeds, s=18, color="white", edgecolor="#333333", zorder=3)
+        ax.text(i, stats.loc[experiment, "mean"] + stats["std"].fillna(0).max() + 0.004,
+                f"{stats.loc[experiment, 'mean']:.3f}", ha="center", va="bottom", fontsize=9,
+                color=TEXT_COLOR)
+    ax.axhline(stats.loc[reference, "mean"], color=REFERENCE_COLOR, linestyle="--", linewidth=1)
+
+    low = (seed_table[metric].min() - 0.03)
+    high = (seed_table[metric].max() + 0.03)
+    ax.set_ylim(max(0, low), min(1, high))
+    ax.set_xticks(x, experiments, rotation=20, ha="right")
+    ax.set_ylabel(ylabel, color=TEXT_COLOR)
+    ax.set_title(f"{title}\nGrey = {reference}; dots = individual seeds; dashed line = {reference} mean",
+                 color=TEXT_COLOR, loc="left", fontsize=11)
+    style_axes(ax)
+    fig.tight_layout()
+    return fig
+
+
+def plot_experiment_curves(histories_by_experiment: dict, reference: str,
+                           title: str = "Validation behaviour per experiment (mean over seeds)"):
+    """Mean validation macro-F1, validation loss and train-validation accuracy gap per epoch.
+
+    histories_by_experiment: {experiment: {seed: history DataFrame}}
+    """
+    fig, axes = plt.subplots(1, 3, figsize=(17, 4.6))
+    panels = [("val_macro_f1", "Validation macro-F1"), ("val_loss", "Validation loss"),
+              ("gap", "Train − validation accuracy")]
+    color_index = 0
+    for experiment, histories in histories_by_experiment.items():
+        combined = pd.concat(histories.values(), ignore_index=True)
+        combined["gap"] = combined["train_accuracy"] - combined["val_accuracy"]
+        mean = combined.groupby("epoch").mean(numeric_only=True)
+        if experiment == reference:
+            style = {"color": REFERENCE_COLOR, "linestyle": "--", "linewidth": 2}
+        else:
+            style = {"color": EXPERIMENT_COLORS[color_index % len(EXPERIMENT_COLORS)], "linewidth": 1.8}
+            color_index += 1
+        for ax, (column, _) in zip(axes, panels):
+            ax.plot(mean.index, mean[column], label=experiment, **style)
+    for ax, (_, ylabel) in zip(axes, panels):
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.set_xlabel("Epoch", color=TEXT_COLOR)
+        ax.set_ylabel(ylabel, color=TEXT_COLOR)
+        style_axes(ax)
+    axes[-1].legend(frameon=False, fontsize=9, loc="center left", bbox_to_anchor=(1.02, 0.5))
+    fig.suptitle(title, x=0.02, ha="left", color=TEXT_COLOR, fontsize=12)
+    fig.tight_layout()
+    return fig
+
+
+def plot_per_class_delta(delta: pd.DataFrame, title: str = "Change in per-class F1 vs baseline"):
+    """Heatmap of per-class changes (rows = experiments, columns = classes).
+
+    Blue = better than the reference, red = worse, grey = no change.
+    """
+    from matplotlib.colors import LinearSegmentedColormap
+    cmap = LinearSegmentedColormap.from_list("diverging", ["#ec4647", "#efefef", "#257de0"])
+    limit = max(0.01, float(np.nanmax(np.abs(delta.to_numpy()))))
+
+    fig, ax = plt.subplots(figsize=(9, 0.6 * len(delta) + 1.8))
+    image = ax.imshow(delta.to_numpy(), cmap=cmap, vmin=-limit, vmax=limit, aspect="auto")
+    fig.colorbar(image, ax=ax, fraction=0.03, pad=0.02, label="Δ F1 (experiment − reference)")
+    ax.set_xticks(range(delta.shape[1]), [c.capitalize() for c in delta.columns])
+    ax.set_yticks(range(delta.shape[0]), delta.index)
+    for i in range(delta.shape[0]):
+        for j in range(delta.shape[1]):
+            value = delta.iat[i, j]
+            ax.text(j, i, f"{value:+.3f}", ha="center", va="center", fontsize=8,
+                    color="white" if abs(value) > 0.6 * limit else TEXT_COLOR)
+    ax.set_title(title, color=TEXT_COLOR, loc="left", fontsize=12)
+    fig.tight_layout()
+    return fig

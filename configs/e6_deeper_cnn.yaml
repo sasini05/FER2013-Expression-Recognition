@@ -1,0 +1,33 @@
+# ============================================================
+# E6 - Network depth and width (Task 2, OPTIONAL)
+# Identical to configs/baseline.yaml except the line(s) marked  <-- CHANGED
+# Purpose: test whether more capacity helps when nothing else changes.
+# ============================================================
+experiment_name: e6_deeper_cnn
+description: "Baseline with 4 conv blocks (32/64/128/256) and 2 convs per block"
+seed: 42
+
+data:
+  data_dir: data/fer2013          # overridden on Colab with --data-dir
+  batch_size: 64
+  num_workers: 2
+  augmentation: none
+
+model:
+  name: fer_cnn
+  channels: [32, 64, 128, 256]        # <-- CHANGED (baseline: [32, 64, 128])
+  convs_per_block: 2                  # <-- CHANGED (baseline: 1)
+  batch_norm: false
+  conv_dropout: 0.0
+  fc_units: 256
+  fc_dropout: 0.0
+
+training:
+  epochs: 40
+  optimizer: adam
+  learning_rate: 0.001
+  weight_decay: 0.0
+  momentum: 0.9
+  scheduler: none
+  class_weights: false
+  early_stopping_patience: null

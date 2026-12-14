@@ -1,0 +1,33 @@
+# ============================================================
+# E1 - Batch normalisation (Task 2)
+# Identical to configs/baseline.yaml except the line(s) marked  <-- CHANGED
+# Purpose: stabilise and speed up optimisation; mild regularising effect.
+# ============================================================
+experiment_name: e1_batchnorm
+description: "Baseline + batch normalisation after every convolution"
+seed: 42
+
+data:
+  data_dir: data/fer2013          # overridden on Colab with --data-dir
+  batch_size: 64
+  num_workers: 2
+  augmentation: none
+
+model:
+  name: fer_cnn
+  channels: [32, 64, 128]
+  convs_per_block: 1
+  batch_norm: true                    # <-- CHANGED (baseline: false)
+  conv_dropout: 0.0
+  fc_units: 256
+  fc_dropout: 0.0
+
+training:
+  epochs: 40
+  optimizer: adam
+  learning_rate: 0.001
+  weight_decay: 0.0
+  momentum: 0.9
+  scheduler: none
+  class_weights: false
+  early_stopping_patience: null

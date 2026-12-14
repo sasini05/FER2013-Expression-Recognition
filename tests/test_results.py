@@ -58,3 +58,22 @@ def test_config_differences(tmp_path):
     c = make_fake_run(tmp_path, "lr_test", 42, 0.5, learning_rate=0.01)
     assert config_differences([a, b]) == {}                   # seeds of one experiment: identical
     assert "training.learning_rate" in config_differences([a, c])
+
+
+
+def test_summarise_experiments_clear_improvement_rule(tmp_path):
+    from src.results import summarise_experiments
+    for seed, f1 in [(42, 0.50), (43, 0.51), (44, 0.52)]:
+        make_fake_run(tmp_path, "baseline", seed, f1)
+    for seed, f1 in [(42, 0.53), (43, 0.54), (44, 0.55)]:      # every seed beats every baseline seed
+        make_fake_run(tmp_path, "better", seed, f1)
+    for seed, f1 in [(42, 0.51), (43, 0.56), (44, 0.57)]:      # higher mean, but ranges overlap
+        make_fake_run(tmp_path, "noisy", seed, f1)
+    table = pd.concat([run_metrics_table(find_runs(tmp_path, name))
+                       for name in ["baseline", "better", "noisy"]], ignore_index=True)
+    summary = summarise_experiments(table, reference="baseline")
+    assert list(summary.index) == ["baseline", "better", "noisy"]
+    assert summary.loc["better", "delta_val_macro_f1"] == 0.03
+    assert bool(summary.loc["better", "clear_improvement"]) is True
+    assert bool(summary.loc["noisy", "clear_improvement"]) is False
+    assert bool(summary.loc["baseline", "clear_improvement"]) is False
