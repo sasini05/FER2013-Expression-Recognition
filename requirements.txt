@@ -1,0 +1,11 @@
+torch
+torchvision
+numpy
+pandas
+matplotlib
+scikit-learn
+opencv-python>=4.10,<5
+pyyaml
+tqdm
+ipykernel
+pytest

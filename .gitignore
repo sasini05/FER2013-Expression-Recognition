@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environment 
+.venv/
+venv/
+env/
+
+# Jupyter 
+.ipynb_checkpoints/
+
+# Dataset 
+data/*
+!data/.gitkeep
+
+#  Raw experiment outputs and checkpoints (stored on Google Drive) 
+runs/*
+!runs/.gitkeep
+models/*
+!models/.gitkeep
+*.pt
+*.pth
+*.ckpt
+
+# Large or private media
+*.zip
+*.mp4
+*.avi
+*.mov
+*.mkv
+captures/
+
+#Secrets and credentials
+.env
+*.env
+secrets/
+*token*
+*credential*
+*.key
+
+#Editor / OS 
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
