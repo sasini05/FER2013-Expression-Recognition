@@ -60,3 +60,5 @@ def load_config(config_path) -> dict:
     """Load a YAML experiment configuration file (used from Phase 3 onwards)."""
     with open(resolve_path(config_path), "r", encoding="utf-8") as file:
         return yaml.safe_load(file)
+
+EXPERIMENT_SEEDS = [42, 43, 44]

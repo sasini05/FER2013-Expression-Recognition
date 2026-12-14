@@ -150,3 +150,118 @@ def plot_confusion_matrix(cm: np.ndarray, title: str = "Confusion matrix", norma
                     color="white" if cm[i, j] > threshold else TEXT_COLOR)
     fig.tight_layout()
     return fig
+
+
+
+# ===========================================================================
+# Phase 4: multi-seed curves, per-class metrics, error analysis
+# ===========================================================================
+def plot_seed_curves(histories: dict, title: str = "Training curves (mean ± std over seeds)"):
+    """Loss, accuracy and validation macro-F1 averaged over seeds, with a ±1 std band.
+
+    histories: {seed: history DataFrame}
+    """
+    combined = pd.concat([h.assign(seed=s) for s, h in histories.items()], ignore_index=True)
+    grouped = combined.groupby("epoch")
+    mean, std = grouped.mean(numeric_only=True), grouped.std(numeric_only=True).fillna(0)
+    epochs = mean.index
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
+    panels = [
+        ("Loss", [("train_loss", "Training"), ("val_loss", "Validation")]),
+        ("Accuracy", [("train_accuracy", "Training"), ("val_accuracy", "Validation")]),
+        ("Validation macro-F1", [("val_macro_f1", "Validation")]),
+    ]
+    for ax, (ylabel, series) in zip(axes, panels):
+        for column, label in series:
+            color = SERIES_COLORS[1] if label == "Validation" else SERIES_COLORS[0]
+            ax.plot(epochs, mean[column], label=label, color=color, linewidth=2)
+            ax.fill_between(epochs, mean[column] - std[column], mean[column] + std[column],
+                            color=color, alpha=0.2, linewidth=0)
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.set_xlabel("Epoch", color=TEXT_COLOR)
+        ax.set_ylabel(ylabel, color=TEXT_COLOR)
+        ax.legend(frameon=False, fontsize=9)
+        style_axes(ax)
+    fig.suptitle(f"{title}  (n = {len(histories)} seeds)", x=0.02, ha="left",
+                 color=TEXT_COLOR, fontsize=12)
+    fig.tight_layout()
+    return fig
+
+
+def plot_per_class_metrics(summary: pd.DataFrame, title: str = "Per-class validation metrics"):
+    """Grouped bars of precision, recall and F1 per class (mean over seeds, error bar = std)."""
+    x = np.arange(len(summary))
+    metrics = ["precision", "recall", "f1"]
+    width = 0.8 / len(metrics)
+
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    for i, metric in enumerate(metrics):
+        offset = (i - (len(metrics) - 1) / 2) * width
+        mean = summary[f"{metric}_mean"].to_numpy()
+        std = summary[f"{metric}_std"].fillna(0).to_numpy()
+        # Error bars clipped to the valid score range [0, 1]
+        error = np.vstack([np.minimum(std, mean), np.minimum(std, 1 - mean)])
+        ax.bar(x + offset, mean, width * 0.92, yerr=error, capsize=3,
+               error_kw={"elinewidth": 1, "ecolor": "#555555"},
+               label=metric.capitalize() if metric != "f1" else "F1", color=SERIES_COLORS[i])
+    ax.set_xticks(x, [f"{name.capitalize()}\n(n={int(n)})"
+                      for name, n in zip(summary.index, summary["support"])])
+    ax.set_ylim(0, 1)
+    ax.set_ylabel("Score", color=TEXT_COLOR)
+    ax.set_title(title, color=TEXT_COLOR, loc="left", fontsize=12, pad=28)
+    ax.legend(frameon=False, ncols=3, loc="lower left", bbox_to_anchor=(0, 1.0))
+    style_axes(ax)
+    fig.tight_layout()
+    return fig
+
+
+def plot_misclassified_examples(predictions: pd.DataFrame, data_dir, pairs, n_per_pair: int = 6,
+                                title: str = "Most confident validation errors"):
+    """One row per (true, predicted) pair, showing the most confident wrong predictions.
+
+    Pairs with no such errors in `predictions` are skipped.
+    """
+    pairs = [(t, p) for t, p in pairs
+             if ((predictions["true_label"] == t) & (predictions["pred_label"] == p)).any()]
+    if not pairs:
+        raise ValueError("None of the requested (true, predicted) pairs occur in these predictions.")
+    fig, axes = plt.subplots(len(pairs), n_per_pair,
+                             figsize=(n_per_pair * 1.3, len(pairs) * 1.55), squeeze=False)
+    for row, (true_label, pred_label) in enumerate(pairs):
+        errors = predictions[(predictions["true_label"] == true_label)
+                             & (predictions["pred_label"] == pred_label)]
+        errors = errors.sort_values("confidence", ascending=False).head(n_per_pair)
+        for col in range(n_per_pair):
+            ax = axes[row, col]
+            ax.axis("off")
+            if col < len(errors):
+                item = errors.iloc[col]
+                image = Image.open(Path(data_dir) / item["path"]).convert("L")
+                ax.imshow(image, cmap="gray", vmin=0, vmax=255)
+                ax.set_title(f"{item['confidence']:.2f}", fontsize=8, color=TEXT_COLOR)
+        axes[row, 0].text(-0.12, 0.5, f"{true_label.capitalize()}\n→ {pred_label.capitalize()}",
+                          transform=axes[row, 0].transAxes, ha="right", va="center",
+                          fontsize=9, color=TEXT_COLOR)
+    fig.suptitle(f"{title} (true → predicted; number = model confidence)",
+                 x=0.02, ha="left", color=TEXT_COLOR, fontsize=11)
+    fig.tight_layout()
+    return fig
+
+
+def plot_confidence_histogram(predictions: pd.DataFrame,
+                              title: str = "Prediction confidence: correct vs incorrect"):
+    """Distribution of the model's top-class probability for correct and wrong predictions."""
+    correct = predictions["true_label"] == predictions["pred_label"]
+    bins = np.linspace(0, 1, 21)
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    for i, (mask, label) in enumerate([(correct, "Correct"), (~correct, "Incorrect")]):
+        ax.hist(predictions.loc[mask, "confidence"], bins=bins, histtype="step", linewidth=2,
+                density=True, color=SERIES_COLORS[i], label=f"{label} (n={int(mask.sum())})")
+    ax.set_xlabel("Confidence (highest softmax probability)", color=TEXT_COLOR)
+    ax.set_ylabel("Density", color=TEXT_COLOR)
+    ax.set_title(title, color=TEXT_COLOR, loc="left", fontsize=12)
+    ax.legend(frameon=False)
+    style_axes(ax)
+    fig.tight_layout()
+    return fig
