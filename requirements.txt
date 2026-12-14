@@ -5,6 +5,7 @@ pandas
 matplotlib
 scikit-learn
 opencv-python>=4.10,<5
+pillow
 pyyaml
 tqdm
 ipykernel

@@ -1,0 +1,7 @@
+{
+  "mean": 0.507109,
+  "std": 0.25506,
+  "computed_on": "train_split only",
+  "num_images": 24005,
+  "pixel_scale": "[0, 1] (pixel value / 255)"
+}

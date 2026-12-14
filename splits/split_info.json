@@ -1,0 +1,65 @@
+{
+  "data_dir_name": "fer2013",
+  "class_names": [
+    "angry",
+    "disgust",
+    "fear",
+    "happy",
+    "neutral",
+    "sad",
+    "surprise"
+  ],
+  "seed": 42,
+  "split_method": "StratifiedGroupKFold(n_splits=7, shuffle=True, random_state=42); first fold = validation; groups = pixel hash",
+  "exclude_train_duplicates_of_test": true,
+  "counts": {
+    "train_folder": 28709,
+    "test_folder": 7178,
+    "excluded_train_duplicates": 703,
+    "train_split": 24005,
+    "val_split": 4001,
+    "test_index": 7178
+  },
+  "val_fraction_of_pool": 0.1429,
+  "integrity": {
+    "train": {
+      "total_images": 28709,
+      "unreadable": 0,
+      "not_48x48": 0,
+      "image_modes": {
+        "L": 28709
+      },
+      "near_blank": 12
+    },
+    "test": {
+      "total_images": 7178,
+      "unreadable": 0,
+      "not_48x48": 0,
+      "image_modes": {
+        "L": 7178
+      },
+      "near_blank": 2
+    }
+  },
+  "duplicates": {
+    "train_images_in_duplicate_groups": 2271,
+    "train_duplicate_groups": 1035,
+    "train_duplicate_groups_with_conflicting_labels": 39,
+    "test_images_in_duplicate_groups": 167,
+    "train_images_identical_to_a_test_image": 703,
+    "train_test_identical_pairs_with_different_labels": 41
+  },
+  "checks": {
+    "no_file_overlap_train_val": true,
+    "no_identical_images_across_train_val": true,
+    "all_train_folder_images_accounted_for": true,
+    "all_classes_present_in_val": true,
+    "max_class_proportion_gap_pct": 0.017
+  },
+  "library_versions": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.10.0",
+    "pillow": "13.0.0"
+  }
+}
