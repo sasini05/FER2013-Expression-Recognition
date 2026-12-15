@@ -1,0 +1,34 @@
+# ============================================================
+# Leave-one-out ablation (Task 2, Stage 5B)
+# Final combined model WITHOUT dropout  (= E1 batch norm + E3 augmentation)
+# Identical to configs/final_model.yaml except the lines marked  <-- REMOVED
+# Purpose: measure how much dropout contributes within the combined model.
+# ============================================================
+experiment_name: final_no_dropout
+description: "Final model without dropout: batch norm + standard augmentation (E1+E3)"
+seed: 42
+
+data:
+  data_dir: data/fer2013          # overridden on Colab with --data-dir
+  batch_size: 64
+  num_workers: 2
+  augmentation: standard              # kept from final model             [E3]
+
+model:
+  name: fer_cnn
+  channels: [32, 64, 128]
+  convs_per_block: 1
+  batch_norm: true                    # kept from final model             [E1]
+  conv_dropout: 0.0                   # <-- REMOVED from final model (final_model: 0.25)
+  fc_units: 256
+  fc_dropout: 0.0                     # <-- REMOVED from final model (final_model: 0.5)
+
+training:
+  epochs: 40
+  optimizer: adam
+  learning_rate: 0.001
+  weight_decay: 0.0
+  momentum: 0.9
+  scheduler: none
+  class_weights: false
+  early_stopping_patience: null

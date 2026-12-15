@@ -1,0 +1,34 @@
+# ============================================================
+# Final combined model (Task 2, Stage 5B)
+# Baseline + every strategy with a clear improvement in Stage 5A:
+#   E1 batch normalisation, E2 dropout, E3 data augmentation.
+# Identical to configs/baseline.yaml except the line(s) marked  <-- CHANGED
+# ============================================================
+experiment_name: final_model
+description: "Baseline + batch norm + dropout (0.25/0.5) + standard augmentation (E1+E2+E3)"
+seed: 42
+
+data:
+  data_dir: data/fer2013          # overridden on Colab with --data-dir
+  batch_size: 64
+  num_workers: 2
+  augmentation: standard              # <-- CHANGED (baseline: none)      [E3]
+
+model:
+  name: fer_cnn
+  channels: [32, 64, 128]
+  convs_per_block: 1
+  batch_norm: true                    # <-- CHANGED (baseline: false)     [E1]
+  conv_dropout: 0.25                  # <-- CHANGED (baseline: 0.0)       [E2]
+  fc_units: 256
+  fc_dropout: 0.5                     # <-- CHANGED (baseline: 0.0)       [E2]
+
+training:
+  epochs: 40
+  optimizer: adam
+  learning_rate: 0.001
+  weight_decay: 0.0
+  momentum: 0.9
+  scheduler: none
+  class_weights: false
+  early_stopping_patience: null

@@ -1,0 +1,8 @@
+﻿experiment,Changed setting(s),Accuracy,Macro-precision,Macro-recall,Macro-F1,Δ macro-F1,Best epoch,Final train–val gap
+baseline,(reference),0.554 ± 0.008,0.560 ± 0.026,0.515 ± 0.007,0.527 ± 0.002,+0.000,7.0,0.460
+e1_batchnorm,model.batch_norm: False -> True,0.565 ± 0.003,0.564 ± 0.025,0.523 ± 0.015,0.533 ± 0.004,+0.006,14.0,0.440
+e2_dropout,model.conv_dropout: 0.0 -> 0.25; model.fc_dropout: 0.0 -> 0.5,0.593 ± 0.003,0.615 ± 0.009,0.550 ± 0.002,0.567 ± 0.002,+0.039,37.0,0.117
+e3_augmentation,data.augmentation: none -> standard,0.610 ± 0.005,0.599 ± 0.008,0.570 ± 0.017,0.579 ± 0.012,+0.052,30.3,0.043
+e4_class_weights,training.class_weights: False -> True,0.516 ± 0.006,0.511 ± 0.021,0.497 ± 0.016,0.500 ± 0.011,-0.028,10.7,0.480
+e5_lr_schedule,training.scheduler: none -> cosine,0.557 ± 0.004,0.542 ± 0.002,0.525 ± 0.005,0.532 ± 0.004,+0.004,20.7,0.449
+e6_deeper_cnn,"model.channels: [32, 64, 128] -> [32, 64, 128, 256]; model.convs_per_block: 1 -> 2",0.459 ± 0.176,0.369 ± 0.289,0.394 ± 0.217,0.368 ± 0.269,-0.159,9.0,0.295
