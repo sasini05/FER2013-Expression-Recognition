@@ -1,0 +1,10 @@
+metric,mean,std,min,max,n_seeds
+val_accuracy,0.5458,0.0042,0.5433,0.5506,3
+val_macro_precision,0.5386,0.0291,0.5163,0.5715,3
+val_macro_recall,0.5046,0.0121,0.493,0.5171,3
+val_macro_f1,0.5138,0.0011,0.5131,0.5151,3
+val_weighted_f1,0.5412,0.0014,0.5396,0.5423,3
+val_loss,2.3683,1.4223,1.4723,4.0084,3
+best_epoch,13.6667,10.6927,7.0,26.0,3
+generalisation_gap,0.3292,0.1011,0.2464,0.4418,3
+training_minutes,5.1633,0.0569,5.1,5.21,3

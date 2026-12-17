@@ -1,0 +1,4 @@
+experiment,seed,best_epoch,epochs_trained,val_accuracy,val_macro_precision,val_macro_recall,val_macro_f1,val_weighted_f1,val_loss,train_accuracy_at_best,generalisation_gap,training_minutes,num_parameters,split_fingerprint
+baseline,42,8,40,0.5433,0.5715,0.493,0.5151,0.5423,1.6243,0.8426,0.2993,5.21,1274375,7dee3c10197f
+baseline,43,7,40,0.5506,0.5163,0.5171,0.5131,0.5418,1.4723,0.797,0.2464,5.18,1274375,7dee3c10197f
+baseline,44,26,40,0.5435,0.5281,0.5038,0.5131,0.5396,4.0084,0.9853,0.4418,5.1,1274375,7dee3c10197f
