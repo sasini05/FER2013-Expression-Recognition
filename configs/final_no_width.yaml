@@ -1,0 +1,34 @@
+# ============================================================
+# Leave-one-out ablation (Task 2, Stage 5B): final model WITHOUT width
+# Identical to configs/final_model.yaml except the line(s) marked REMOVED,
+# which go back to the baseline value.
+# Purpose: measure how much width contributes within the combined model.
+# ============================================================
+experiment_name: final_no_width
+description: "Final model without width"
+seed: 42
+
+data:
+  data_dir: data/fer2013          # overridden on Colab with --data-dir
+  batch_size: 64
+  num_workers: 2                  # DataLoader worker processes (smoke test forces 0)
+  augmentation: standard            # <-- CHANGED vs baseline (baseline: none)  [E3]
+
+model:
+  name: fer_cnn
+  channels: [32, 64, 128]           # <-- REMOVED from final model (final_model: [64, 128, 256])
+  convs_per_block: 2                # <-- CHANGED vs baseline (baseline: 1)  [E7]
+  batch_norm: false
+  conv_dropout: 0.25                # <-- CHANGED vs baseline (baseline: 0.0)  [E2]
+  fc_units: 256                   # neurons in the hidden fully connected layer
+  fc_dropout: 0.5                   # <-- CHANGED vs baseline (baseline: 0.0)  [E2]
+
+training:
+  epochs: 40                      # fixed budget, identical for every experiment
+  optimizer: adam                 # adam | adamw | sgd
+  learning_rate: 0.001
+  weight_decay: 0.0
+  momentum: 0.9                   # used only by sgd
+  scheduler: cosine                 # <-- CHANGED vs baseline (baseline: none)  [E5]
+  class_weights: false            # true = class-weighted cross-entropy (experiment E3)
+  early_stopping_patience: null   # null = train all epochs; the best epoch is still kept

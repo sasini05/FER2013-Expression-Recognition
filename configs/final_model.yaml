@@ -1,34 +1,35 @@
 # ============================================================
 # Final combined model (Task 2, Stage 5B)
-# Baseline + every strategy with a clear improvement in Stage 5A:
-#   E1 batch normalisation, E2 dropout, E3 data augmentation.
-# Identical to configs/baseline.yaml except the line(s) marked  <-- CHANGED
+# Baseline + every strategy with a clear improvement in Stage 5A (approach B split):
+#   E2 dropout, E3 augmentation, E5 cosine LR schedule, E6 width, E7 depth.
+# E1 batch norm and E4 class weights did not meet the rule and are not included.
+# Lines marked CHANGED differ from configs/baseline.yaml.
 # ============================================================
 experiment_name: final_model
-description: "Baseline + batch norm + dropout (0.25/0.5) + standard augmentation (E1+E2+E3)"
+description: "Baseline + dropout + augmentation + cosine LR + width (64/128/256) + depth (2 convs/block)"
 seed: 42
 
 data:
   data_dir: data/fer2013          # overridden on Colab with --data-dir
   batch_size: 64
-  num_workers: 2
-  augmentation: standard              # <-- CHANGED (baseline: none)      [E3]
+  num_workers: 2                  # DataLoader worker processes (smoke test forces 0)
+  augmentation: standard            # <-- CHANGED vs baseline (baseline: none)  [E3]
 
 model:
   name: fer_cnn
-  channels: [32, 64, 128]
-  convs_per_block: 1
-  batch_norm: true                    # <-- CHANGED (baseline: false)     [E1]
-  conv_dropout: 0.25                  # <-- CHANGED (baseline: 0.0)       [E2]
-  fc_units: 256
-  fc_dropout: 0.5                     # <-- CHANGED (baseline: 0.0)       [E2]
+  channels: [64, 128, 256]          # <-- CHANGED vs baseline (baseline: [32, 64, 128])  [E6]
+  convs_per_block: 2                # <-- CHANGED vs baseline (baseline: 1)  [E7]
+  batch_norm: false
+  conv_dropout: 0.25                # <-- CHANGED vs baseline (baseline: 0.0)  [E2]
+  fc_units: 256                   # neurons in the hidden fully connected layer
+  fc_dropout: 0.5                   # <-- CHANGED vs baseline (baseline: 0.0)  [E2]
 
 training:
-  epochs: 40
-  optimizer: adam
+  epochs: 40                      # fixed budget, identical for every experiment
+  optimizer: adam                 # adam | adamw | sgd
   learning_rate: 0.001
   weight_decay: 0.0
-  momentum: 0.9
-  scheduler: none
-  class_weights: false
-  early_stopping_patience: null
+  momentum: 0.9                   # used only by sgd
+  scheduler: cosine                 # <-- CHANGED vs baseline (baseline: none)  [E5]
+  class_weights: false            # true = class-weighted cross-entropy (experiment E3)
+  early_stopping_patience: null   # null = train all epochs; the best epoch is still kept

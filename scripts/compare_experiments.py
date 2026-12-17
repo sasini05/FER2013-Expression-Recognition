@@ -6,7 +6,8 @@ Phase 5: compare every Task 2 experiment against the baseline (validation set on
 Usage (from the project root, after copying the run folders into runs/):
     python scripts/compare_experiments.py
     python scripts/compare_experiments.py --runs-dir "G:/My Drive/PUSL3123_FER/runs"
-    python scripts/compare_experiments.py --experiments baseline e1_batchnorm final_model --prefix final
+    python scripts/compare_experiments.py --experiments baseline e2_dropout e3_augmentation e5_lr_schedule e6_width e7_depth final_no_dropout final_no_augmentation final_no_lr_schedule final_no_width final_no_depth final_model --prefix final
+    python scripts/compare_experiments.py --experiments final_model final_no_dropout final_no_augmentation final_no_lr_schedule final_no_width final_no_depth --reference final_model --prefix loo
 
 Outputs (prefix 'ablation' by default):
     results/tables/<prefix>_seed_metrics.csv     every run (experiment x seed)
