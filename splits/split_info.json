@@ -11,50 +11,35 @@
   ],
   "seed": 42,
   "split_method": "StratifiedGroupKFold(n_splits=7, shuffle=True, random_state=42); first fold = validation; groups = pixel hash",
-  "exclude_train_duplicates_of_test": true,
+  "test_set_policy": "approach B: train and test folders used exactly as provided; test files listed by name only, no test image opened before the final evaluation",
   "counts": {
     "train_folder": 28709,
     "test_folder": 7178,
-    "excluded_train_duplicates": 703,
-    "train_split": 24005,
-    "val_split": 4001,
-    "test_index": 7178
+    "train_split": 24608,
+    "val_split": 4101
   },
-  "val_fraction_of_pool": 0.1429,
-  "integrity": {
-    "train": {
-      "total_images": 28709,
-      "unreadable": 0,
-      "not_48x48": 0,
-      "image_modes": {
-        "L": 28709
-      },
-      "near_blank": 12
+  "val_fraction_of_pool": 0.1428,
+  "integrity_train": {
+    "total_images": 28709,
+    "unreadable": 0,
+    "not_48x48": 0,
+    "image_modes": {
+      "L": 28709
     },
-    "test": {
-      "total_images": 7178,
-      "unreadable": 0,
-      "not_48x48": 0,
-      "image_modes": {
-        "L": 7178
-      },
-      "near_blank": 2
-    }
+    "near_blank": 12
   },
-  "duplicates": {
+  "duplicates_within_train": {
     "train_images_in_duplicate_groups": 2271,
     "train_duplicate_groups": 1035,
-    "train_duplicate_groups_with_conflicting_labels": 39,
-    "test_images_in_duplicate_groups": 167,
-    "train_images_identical_to_a_test_image": 703,
-    "train_test_identical_pairs_with_different_labels": 41
+    "train_duplicate_groups_with_conflicting_labels": 39
   },
   "checks": {
     "no_file_overlap_train_val": true,
     "no_identical_images_across_train_val": true,
     "all_train_folder_images_accounted_for": true,
     "all_classes_present_in_val": true,
-    "max_class_proportion_gap_pct": 0.017
+    "test_index_has_all_classes": true,
+    "max_class_proportion_gap_pct": 0.01
   },
   "library_versions": {
     "numpy": "2.5.5",

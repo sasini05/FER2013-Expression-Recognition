@@ -1,4 +1,4 @@
-
+import hashlib
 import random
 from pathlib import Path
 
@@ -20,6 +20,18 @@ AUGMENTATION_OPTIONS = ("none", "standard")
 # ---------------------------------------------------------------------------
 # Preprocessing
 # ---------------------------------------------------------------------------
+def split_fingerprint() -> str:
+    """Short SHA-256 fingerprint of the split files and normalisation statistics.
+
+    Every training run records it, so runs made on different data splits can never be
+    compared by mistake. Line endings are normalised, so Windows and Colab agree.
+    """
+    digest = hashlib.sha256()
+    for path in (TRAIN_SPLIT_CSV, VAL_SPLIT_CSV, NORM_STATS_JSON):
+        text = Path(path).read_text(encoding="utf-8").replace("\r\n", "\n")
+        digest.update(text.encode("utf-8"))
+    return digest.hexdigest()[:12]
+
 def load_norm_stats():
     """Return (mean, std) computed on the training split in Phase 2."""
     stats = load_json(NORM_STATS_JSON)

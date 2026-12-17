@@ -22,7 +22,6 @@ MODELS_DIR = PROJECT_ROOT / "models"
 TRAIN_SPLIT_CSV = SPLITS_DIR / "train_split.csv"
 VAL_SPLIT_CSV = SPLITS_DIR / "val_split.csv"
 TEST_INDEX_CSV = SPLITS_DIR / "test_index.csv"
-EXCLUDED_CSV = SPLITS_DIR / "excluded_train_duplicates.csv"
 NORM_STATS_JSON = SPLITS_DIR / "norm_stats.json"
 SPLIT_INFO_JSON = SPLITS_DIR / "split_info.json"
 
@@ -45,9 +44,8 @@ SEED = 42
 # StratifiedGroupKFold with 7 folds; the first fold is the validation set (1/7 = ~14.3%).
 VAL_N_SPLITS = 7
 
-# Remove training images that are pixel-identical to a test image, to prevent leakage.
-# The test set itself is never modified. Set to False to use the training folder unchanged.
-EXCLUDE_TRAIN_DUPLICATES_OF_TEST = True
+# Test-set policy (approach B): the provided train and test folders are used exactly as given.
+# make_splits.py never opens a test image; the test set is first read in the final evaluation.
 
 
 def resolve_path(path) -> Path:

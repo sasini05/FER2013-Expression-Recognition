@@ -18,7 +18,7 @@ from PIL import Image
 from src.config import (CLASS_NAMES, DEFAULT_DATA_DIR, IMAGE_SIZE, NUM_CLASSES, TEST_INDEX_CSV,
                         TRAIN_SPLIT_CSV, VAL_SPLIT_CSV, load_config)
 from src.dataset import (FERDataset, compute_class_weights, get_eval_transform,
-                         get_train_transform, load_norm_stats, load_split_df)
+                         get_train_transform, load_norm_stats, load_split_df, split_fingerprint)
 from src.metrics import compute_metrics, per_class_metrics, top_confusions
 from src.models import build_model, count_parameters
 
@@ -43,6 +43,11 @@ def test_splits_do_not_overlap():
 def test_all_classes_in_every_split():
     for csv_path in (TRAIN_SPLIT_CSV, VAL_SPLIT_CSV, TEST_INDEX_CSV):
         assert set(pd.read_csv(csv_path)["label"]) == set(CLASS_NAMES)
+
+def test_split_fingerprint_is_stable():
+    first, second = split_fingerprint(), split_fingerprint()
+    assert first == second
+    assert len(first) == 12 and all(c in "0123456789abcdef" for c in first)
 
 
 def test_norm_stats_are_plausible():

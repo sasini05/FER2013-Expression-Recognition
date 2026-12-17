@@ -49,7 +49,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.config import CLASS_NAMES, RUNS_DIR, SEED, load_config, resolve_path  # noqa: E402
-from src.dataset import compute_class_weights, create_train_val_loaders, load_norm_stats  # noqa: E402
+from src.dataset import (compute_class_weights, create_train_val_loaders, load_norm_stats,  # noqa: E402
+                         split_fingerprint)
 from src.engine import evaluate, train_one_epoch  # noqa: E402
 from src.metrics import compute_confusion_matrix, per_class_metrics, top_confusions  # noqa: E402
 from src.models import build_model, count_parameters, load_model_from_checkpoint  # noqa: E402
@@ -155,6 +156,7 @@ def environment_info(device) -> dict:
         "device": str(device),
         "gpu": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
         "git_commit": git_commit(),
+        "split_fingerprint": split_fingerprint(),
         "started": datetime.now().isoformat(timespec="seconds"),
     }
 
@@ -193,6 +195,7 @@ def main() -> None:
     print(f"Description: {cfg['description']}")
     print(f"Device     : {device}" + (f" ({torch.cuda.get_device_name(0)})" if device.type == "cuda" else ""))
     print(f"Output     : {run_dir}")
+    print(f"Split      : {split_fingerprint()}")
     print("=" * 70)
 
     env = environment_info(device)

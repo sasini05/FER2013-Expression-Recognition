@@ -93,6 +93,9 @@ def run_metrics_table(run_dirs) -> pd.DataFrame:
         row["generalisation_gap"] = metrics["generalisation_gap_accuracy"]
         row["training_minutes"] = metrics["training_minutes"]
         row["num_parameters"] = metrics["num_parameters"]
+        environment_file = Path(run_dir) / "environment.json"
+        environment = load_json(environment_file) if environment_file.exists() else {}
+        row["split_fingerprint"] = environment.get("split_fingerprint", "unknown")
         rows.append(row)
     return pd.DataFrame(rows)
 

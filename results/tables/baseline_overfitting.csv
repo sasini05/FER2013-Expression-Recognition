@@ -1,4 +1,0 @@
-seed,best_f1_epoch,min_val_loss_epoch,val_loss_at_best,val_loss_final,train_acc_at_best,train_acc_final,val_acc_final,gap_at_best,gap_final
-42,5,4,1.2079,4.7357,0.6567,0.9869,0.5326,0.0951,0.4543
-43,8,4,1.7395,4.9362,0.8577,0.9924,0.5249,0.3118,0.4675
-44,8,4,1.7735,4.9638,0.8663,0.9881,0.5296,0.3117,0.4585

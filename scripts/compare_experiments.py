@@ -96,6 +96,13 @@ def main() -> None:
 
     # ---- 2. Tables ----
     seed_table = pd.concat([run_metrics_table(r) for r in runs.values()], ignore_index=True)
+    fingerprints = seed_table.groupby("experiment", sort=False)["split_fingerprint"].unique()
+    print("\nData-split check")
+    for experiment, values in fingerprints.items():
+        print(f"  {experiment:<24} split fingerprint(s): {', '.join(values)}")
+    if seed_table["split_fingerprint"].nunique() > 1:
+        sys.exit("\n[STOP] These runs were trained on DIFFERENT data splits and cannot be compared.\n"
+                 "Keep only runs made with the current splits/ files in the runs folder.")
     summary = summarise_experiments(seed_table, args.reference)
 
     overfit = {e: overfitting_table(r) for e, r in runs.items()}
