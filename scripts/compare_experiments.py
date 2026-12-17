@@ -42,7 +42,7 @@ from src.results import (config_differences, find_runs, load_history, load_run_c
                          summarise_experiments)
 
 DEFAULT_EXPERIMENTS = ["baseline", "e1_batchnorm", "e2_dropout", "e3_augmentation",
-                       "e4_class_weights", "e5_lr_schedule", "e6_deeper_cnn"]
+                       "e4_class_weights", "e5_lr_schedule"]
 IGNORED_SETTINGS = ("seed", "experiment_name", "description")
 
 
