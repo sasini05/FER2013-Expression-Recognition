@@ -1,0 +1,7 @@
+﻿experiment,Changed setting(s),Accuracy,Macro-F1,Δ macro-F1,Clear,Best epoch,Final train–val gap
+final_no_dropout,model.conv_dropout: 0.25 -> 0.0; model.fc_dropout: 0.5 -> 0.0,0.644 ± 0.005,0.609 ± 0.007,+0.086,True,31.3,0.078
+final_no_augmentation,data.augmentation: standard -> none,0.612 ± 0.008,0.577 ± 0.010,+0.054,True,30.7,0.209
+final_no_lr_schedule,training.scheduler: cosine -> none,0.614 ± 0.001,0.530 ± 0.008,+0.008,False,38.0,-0.025
+final_model,(reference),0.617 ± 0.005,0.522 ± 0.008,+0.000,False,33.3,-0.017
+final_no_width,"model.channels: [64, 128, 256] -> [32, 64, 128]",0.611 ± 0.004,0.519 ± 0.011,-0.003,False,32.3,-0.012
+final_no_depth,model.convs_per_block: 2 -> 1,0.590 ± 0.008,0.487 ± 0.016,-0.035,False,35.0,-0.049

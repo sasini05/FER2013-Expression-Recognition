@@ -1,0 +1,3 @@
+model,accuracy,mean conf. correct,mean conf. incorrect,errors with conf. >= 0.80 (%)
+Baseline (seed 43),0.5506,0.82,0.628,23.4
+Selected (seed 44),0.6472,0.798,0.589,16.1

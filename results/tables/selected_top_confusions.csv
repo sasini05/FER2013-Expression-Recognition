@@ -1,0 +1,9 @@
+true,predicted,mean_count_per_run,pct_of_true_class
+sad,neutral,132.0,19.13
+fear,sad,104.3,17.83
+fear,angry,93.0,15.9
+neutral,sad,85.3,12.04
+sad,fear,85.3,12.37
+angry,neutral,82.0,14.36
+sad,angry,76.3,11.06
+fear,neutral,70.7,12.08

@@ -1,0 +1,4 @@
+experiment,seed,best_epoch,epochs_trained,val_accuracy,val_macro_precision,val_macro_recall,val_macro_f1,val_weighted_f1,val_loss,train_accuracy_at_best,generalisation_gap,training_minutes,num_parameters,split_fingerprint
+final_no_dropout,42,27,40,0.6381,0.6174,0.5947,0.6016,0.6319,0.9897,0.6904,0.0523,9.3,3505607,7dee3c10197f
+final_no_dropout,43,36,40,0.6481,0.6548,0.5973,0.6152,0.6441,0.9869,0.7069,0.0587,9.32,3505607,7dee3c10197f
+final_no_dropout,44,31,40,0.6472,0.6308,0.5988,0.6093,0.6423,1.0138,0.7147,0.0675,9.2,3505607,7dee3c10197f
