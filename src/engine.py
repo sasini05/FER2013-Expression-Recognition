@@ -1,3 +1,8 @@
+"""
+engine.py
+---------
+Training and evaluation loops shared by every experiment.
+"""
 
 import numpy as np
 import torch
@@ -5,23 +10,32 @@ import torch
 from src.metrics import compute_metrics
 
 
-def train_one_epoch(model, loader, criterion, optimizer, device) -> dict:
+def train_one_epoch(model, loader, criterion, optimizer, device, scaler=None) -> dict:
     """Train for one pass over the training data; return mean loss and accuracy.
 
     Note: these training metrics are measured while dropout/augmentation are active.
+    scaler: a torch.amp.GradScaler to train with mixed precision on a GPU (Stage 5C);
+            None = ordinary full-precision training (all Stage 5A/5B runs).
     """
     model.train()
     total_loss, total_correct, total_seen = 0.0, 0, 0
+    use_amp = scaler is not None
 
     for images, labels in loader:
         images = images.to(device, non_blocking=True)
         labels = labels.to(device, non_blocking=True)
 
         optimizer.zero_grad(set_to_none=True)   # 1. clear old gradients
-        outputs = model(images)                 # 2. forward pass (logits)
-        loss = criterion(outputs, labels)       # 3. compute loss
-        loss.backward()                         # 4. back-propagate
-        optimizer.step()                        # 5. update weights
+        with torch.autocast(device_type=device.type, enabled=use_amp):
+            outputs = model(images)             # 2. forward pass (logits)
+            loss = criterion(outputs, labels)   # 3. compute loss
+        if use_amp:
+            scaler.scale(loss).backward()       # 4. back-propagate (scaled to avoid underflow)
+            scaler.step(optimizer)              # 5. update weights
+            scaler.update()
+        else:
+            loss.backward()                     # 4. back-propagate
+            optimizer.step()                    # 5. update weights
 
         batch_size = labels.size(0)
         total_loss += loss.item() * batch_size
