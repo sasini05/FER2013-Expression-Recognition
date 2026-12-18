@@ -1,3 +1,13 @@
+"""
+dataset.py
+----------
+Dataset class, preprocessing transforms and DataLoaders.
+
+Preprocessing is defined once here. The same evaluation transform is used for
+validation, the locked test evaluation (Phase 6) and the webcam app (Phase 7),
+so every image reaches the model in exactly the same form.
+"""
+
 import hashlib
 import random
 from pathlib import Path
@@ -14,7 +24,8 @@ from src.config import (IMAGE_SIZE, NORM_STATS_JSON, NUM_CLASSES, SEED, TEST_IND
 from src.utils import load_json
 
 SPLIT_FILES = {"train": TRAIN_SPLIT_CSV, "val": VAL_SPLIT_CSV, "test": TEST_INDEX_CSV}
-AUGMENTATION_OPTIONS = ("none", "standard")
+AUGMENTATION_OPTIONS = ("none", "standard", "robust")
+CLASS_WEIGHT_OPTIONS = ("balanced", "sqrt")
 
 
 # ---------------------------------------------------------------------------
@@ -31,6 +42,7 @@ def split_fingerprint() -> str:
         text = Path(path).read_text(encoding="utf-8").replace("\r\n", "\n")
         digest.update(text.encode("utf-8"))
     return digest.hexdigest()[:12]
+
 
 def load_norm_stats():
     """Return (mean, std) computed on the training split in Phase 2."""
@@ -54,21 +66,33 @@ def get_eval_transform(mean: float, std: float):
 
 
 def get_train_transform(mean: float, std: float, augmentation: str = "none"):
-    """Preprocessing for training images, optionally with data augmentation (experiment E2)."""
+    """Preprocessing for training images, optionally with data augmentation.
+
+    none     - same as evaluation (no randomness)
+    standard - flip + small rotation/shift/zoom (experiment E3; used by every Stage 5C run)
+    robust   - standard + brightness/contrast jitter + random erasing (Stage 5C variant C3):
+               imitates webcam lighting changes and partial occlusion (hands, glasses)
+    """
     if augmentation == "none":
         return get_eval_transform(mean, std)
-    if augmentation == "standard":
-        return transforms.Compose([
-            transforms.Grayscale(num_output_channels=1),
-            transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
-            transforms.RandomHorizontalFlip(p=0.5),          # expressions are left-right symmetric
-            transforms.RandomAffine(degrees=10,               # small head tilt
-                                    translate=(0.1, 0.1),     # small shift (imperfect face crops)
-                                    scale=(0.9, 1.1)),        # small zoom
-            transforms.ToTensor(),
-            transforms.Normalize(mean=[mean], std=[std]),
-        ])
-    raise ValueError(f"Unknown augmentation '{augmentation}'. Options: {AUGMENTATION_OPTIONS}")
+    if augmentation not in AUGMENTATION_OPTIONS:
+        raise ValueError(f"Unknown augmentation '{augmentation}'. Options: {AUGMENTATION_OPTIONS}")
+
+    steps = [
+        transforms.Grayscale(num_output_channels=1),
+        transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
+        transforms.RandomHorizontalFlip(p=0.5),          # expressions are left-right symmetric
+        transforms.RandomAffine(degrees=10,               # small head tilt
+                                translate=(0.1, 0.1),     # small shift (imperfect face crops)
+                                scale=(0.9, 1.1)),        # small zoom
+    ]
+    if augmentation == "robust":
+        steps.append(transforms.ColorJitter(brightness=0.3, contrast=0.3))   # lighting changes
+    steps += [transforms.ToTensor(), transforms.Normalize(mean=[mean], std=[std])]
+    if augmentation == "robust":
+        # Blank out a small random rectangle (value 0 = the training mean after normalisation)
+        steps.append(transforms.RandomErasing(p=0.25, scale=(0.02, 0.15), ratio=(0.3, 3.3), value=0))
+    return transforms.Compose(steps)
 
 
 # ---------------------------------------------------------------------------
@@ -110,13 +134,23 @@ class FERDataset(Dataset):
         return self.transform(image), int(self.labels[index])
 
 
-def compute_class_weights(labels) -> torch.Tensor:
-    """'Balanced' class weights: n_samples / (n_classes * n_samples_in_class) (experiment E3).
+def compute_class_weights(labels, mode: str = "balanced") -> torch.Tensor:
+    """Class weights for the training loss, computed from training labels only.
 
-    Computed from training labels only, so no information comes from validation or test.
+    balanced - n_samples / (n_classes * n_samples_in_class)   (experiment E4)
+    sqrt     - square root of the balanced weights, rescaled so the average weight per
+               training image is 1 (Stage 5C variant C2). Softer than 'balanced': rare
+               classes still count more, but frequent classes are penalised less, which
+               E4 showed was the cost of full balancing.
     """
-    counts = np.bincount(np.asarray(labels), minlength=NUM_CLASSES)
+    labels = np.asarray(labels)
+    counts = np.bincount(labels, minlength=NUM_CLASSES)
     weights = len(labels) / (NUM_CLASSES * counts)
+    if mode == "sqrt":
+        weights = np.sqrt(weights)
+        weights = weights * len(labels) / np.sum(weights * counts)   # mean weight per image = 1
+    elif mode != "balanced":
+        raise ValueError(f"Unknown class-weight mode '{mode}'. Options: {CLASS_WEIGHT_OPTIONS}")
     return torch.tensor(weights, dtype=torch.float32)
 
 
@@ -160,6 +194,14 @@ def create_train_val_loaders(data_cfg: dict, seed: int = SEED, max_per_class: in
     train_loader = _make_loader(train_set, data_cfg, shuffle=True, seed=seed)
     val_loader = _make_loader(val_set, data_cfg, shuffle=False, seed=seed)
     return train_loader, val_loader
+
+
+def create_val_loader(data_cfg: dict) -> DataLoader:
+    """Validation loader only (no training images loaded) - used by post-processing scripts."""
+    mean, std = load_norm_stats()
+    val_set = FERDataset(load_split_df("val"), resolve_path(data_cfg["data_dir"]),
+                         get_eval_transform(mean, std))
+    return _make_loader(val_set, data_cfg, shuffle=False, seed=SEED)
 
 
 def create_test_loader(data_cfg: dict) -> DataLoader:

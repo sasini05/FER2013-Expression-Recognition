@@ -68,6 +68,8 @@ DEFAULT_CONFIG = {
         "epochs": 40, "optimizer": "adam", "learning_rate": 0.001, "weight_decay": 0.0,
         "momentum": 0.9, "scheduler": "none", "class_weights": False,
         "early_stopping_patience": None,
+        # Stage 5C options; these defaults reproduce Stage 5A/5B training exactly
+        "warmup_epochs": 0, "label_smoothing": 0.0, "amp": False,
     },
 }
 
@@ -122,10 +124,20 @@ def build_optimizer(model, train_cfg: dict):
 
 def build_scheduler(optimizer, train_cfg: dict):
     name = train_cfg["scheduler"].lower()
+    warmup = int(train_cfg.get("warmup_epochs", 0) or 0)
+    if warmup and name != "cosine":
+        raise ValueError("warmup_epochs is only supported with scheduler: cosine")
     if name == "none":
         return None
     if name == "cosine":     # smooth decay from the initial LR towards 0 over all epochs
-        return torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=train_cfg["epochs"])
+        if not warmup:
+            return torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=train_cfg["epochs"])
+        # Linear warm-up from 10% of the LR, then cosine decay over the remaining epochs
+        # (warm-up avoids large, unstable updates in the first epochs of a new BN network)
+        warm = torch.optim.lr_scheduler.LinearLR(optimizer, start_factor=0.1, total_iters=warmup)
+        cosine = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer,
+                                                            T_max=train_cfg["epochs"] - warmup)
+        return torch.optim.lr_scheduler.SequentialLR(optimizer, [warm, cosine], milestones=[warmup])
     if name == "step":       # multiply LR by gamma every step_size epochs
         return torch.optim.lr_scheduler.StepLR(optimizer, step_size=train_cfg.get("step_size", 10),
                                                gamma=train_cfg.get("gamma", 0.1))
@@ -216,17 +228,28 @@ def main() -> None:
     print(f"Model: {num_params:,} trainable parameters")
 
     train_cfg = cfg["training"]
-    if train_cfg["class_weights"]:
-        class_weights = compute_class_weights(train_loader.dataset.labels).to(device)
-        print("Class weights:", {c: round(w, 3) for c, w in zip(CLASS_NAMES, class_weights.tolist())})
-        train_criterion = nn.CrossEntropyLoss(weight=class_weights)
-    else:
-        train_criterion = nn.CrossEntropyLoss()
-    # Validation loss is always UNWEIGHTED, so it is comparable across all experiments
+    # class_weights: false | true (= "balanced", experiment E4) | "balanced" | "sqrt" (Stage 5C)
+    weight_mode = train_cfg["class_weights"]
+    if weight_mode is True:
+        weight_mode = "balanced"
+    class_weights = None
+    if weight_mode:
+        class_weights = compute_class_weights(train_loader.dataset.labels, mode=weight_mode).to(device)
+        print(f"Class weights ({weight_mode}):",
+              {c: round(w, 3) for c, w in zip(CLASS_NAMES, class_weights.tolist())})
+    label_smoothing = float(train_cfg.get("label_smoothing", 0.0) or 0.0)
+    if label_smoothing:
+        print(f"Label smoothing: {label_smoothing}")
+    train_criterion = nn.CrossEntropyLoss(weight=class_weights, label_smoothing=label_smoothing)
+    # Validation loss is always UNWEIGHTED and UNSMOOTHED, so it is comparable across all experiments
     eval_criterion = nn.CrossEntropyLoss()
 
     optimizer = build_optimizer(model, train_cfg)
     scheduler = build_scheduler(optimizer, train_cfg)
+    # Mixed precision only on a GPU; on CPU (local smoke tests) training stays full precision
+    scaler = torch.amp.GradScaler("cuda") if train_cfg.get("amp") and device.type == "cuda" else None
+    if train_cfg.get("amp"):
+        print("Mixed precision:", "on" if scaler is not None else "off (no GPU)")
 
     # ---- 4. Training loop ----
     epochs = train_cfg["epochs"]
@@ -239,7 +262,8 @@ def main() -> None:
         epoch_start = time.time()
         current_lr = optimizer.param_groups[0]["lr"]
 
-        train_stats = train_one_epoch(model, train_loader, train_criterion, optimizer, device)
+        train_stats = train_one_epoch(model, train_loader, train_criterion, optimizer, device,
+                                      scaler=scaler)
         val_stats, _, _, _ = evaluate(model, val_loader, eval_criterion, device)
 
         if scheduler is not None:
