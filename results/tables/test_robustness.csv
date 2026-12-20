@@ -1,0 +1,13 @@
+perturbation,model,accuracy,macro_f1
+clean,c0_vggbn ensemble,0.709,0.7008
+clean,c3_vggbn_robust_aug ensemble,0.7183,0.7094
+dark,c0_vggbn ensemble,0.6867,0.6757
+dark,c3_vggbn_robust_aug ensemble,0.7152,0.7071
+bright,c0_vggbn ensemble,0.651,0.6256
+bright,c3_vggbn_robust_aug ensemble,0.697,0.6878
+low_contrast,c0_vggbn ensemble,0.6797,0.6726
+low_contrast,c3_vggbn_robust_aug ensemble,0.7065,0.6908
+blur,c0_vggbn ensemble,0.4794,0.4004
+blur,c3_vggbn_robust_aug ensemble,0.5337,0.4696
+occlusion,c0_vggbn ensemble,0.4259,0.374
+occlusion,c3_vggbn_robust_aug ensemble,0.6127,0.5681

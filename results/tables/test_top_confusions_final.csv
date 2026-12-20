@@ -1,0 +1,9 @@
+true,predicted,count,pct_of_true_class
+sad,neutral,212,17.0
+fear,sad,196,19.14
+neutral,sad,163,13.22
+sad,fear,112,8.98
+angry,sad,111,11.59
+fear,neutral,105,10.25
+fear,angry,102,9.96
+sad,angry,96,7.7

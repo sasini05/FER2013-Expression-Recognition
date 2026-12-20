@@ -1,0 +1,30 @@
+# Frozen final model - written by scripts/freeze_final_model.py. Do not edit by hand.
+experiment: c3_vggbn_robust_aug
+config: configs/c3_vggbn_robust_aug.yaml
+inference_option: ensemble
+flip_averaging: false
+checkpoints:
+- seed: 42
+  path: models/c3_vggbn_robust_aug_seed42.pt
+  sha256: A0E3DCFBE3A592B1AD9D777A33A39B431626485C05276BEB2AC8F7DC53D7E6FD
+- seed: 43
+  path: models/c3_vggbn_robust_aug_seed43.pt
+  sha256: 9688232797773645A070422EA8CB138B528135219FAE35FFF831A1EA9B89100E
+- seed: 44
+  path: models/c3_vggbn_robust_aug_seed44.pt
+  sha256: FC64FF4EAC642D1F1EC4371BF0BBBA1A6294C0AB809CC69A703EED7FE62C518C
+temperature: 0.97
+validation:
+  macro_f1: 0.6841
+  accuracy: 0.701
+split_fingerprint: 7dee3c10197f
+frozen_on: '2026-12-20'
+fallback: final_no_dropout
+class_names:
+- angry
+- disgust
+- fear
+- happy
+- neutral
+- sad
+- surprise
