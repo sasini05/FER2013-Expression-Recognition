@@ -1,0 +1,7 @@
+subset,n_images,model,accuracy,macro_f1
+all test images,7178,baseline_seed43,0.5662,0.5382
+all test images,7178,final,0.7183,0.7094
+without exact duplicates,6610,baseline_seed43,0.539,0.491
+without exact duplicates,6610,final,0.7006,0.6798
+without exact + near duplicates (dHash<=3),6030,baseline_seed43,0.5265,0.4691
+without exact + near duplicates (dHash<=3),6030,final,0.6934,0.6673

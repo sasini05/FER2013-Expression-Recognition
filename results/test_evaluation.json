@@ -1,0 +1,67 @@
+{
+  "final_model": "c3_vggbn_robust_aug",
+  "inference_option": "ensemble",
+  "split_fingerprint": "7dee3c10197f",
+  "baseline_representative_seed": 43,
+  "integrity": {
+    "n_listed": 7178,
+    "n_unreadable": 0,
+    "unreadable": [],
+    "sizes": {
+      "48x48": 7178
+    },
+    "modes": {
+      "L": 7178
+    },
+    "class_counts": {
+      "angry": 958,
+      "disgust": 111,
+      "fear": 1024,
+      "happy": 1774,
+      "neutral": 1233,
+      "sad": 1247,
+      "surprise": 831
+    }
+  },
+  "final_model_test": {
+    "accuracy": 0.7183059348007802,
+    "macro_precision": 0.7239653608478483,
+    "macro_recall": 0.7008685749144187,
+    "macro_f1": 0.7094175347773228,
+    "weighted_f1": 0.7153158988087395
+  },
+  "mcnemar_baseline_vs_final": {
+    "a_right_b_wrong": 446,
+    "a_wrong_b_right": 1538,
+    "p_value": 5.222227705533263e-140
+  },
+  "calibration": {
+    "ece_before_temperature": 0.02149116215715171,
+    "ece_after_temperature": 0.020263660681483546,
+    "temperature": 0.97
+  },
+  "final_errors_with_confidence_ge_0.8": 0.1429,
+  "duplicates": {
+    "exact": 568,
+    "near_threshold": 3,
+    "near_incl_exact": 1148,
+    "by_threshold": {
+      "dhash<=0": 620,
+      "dhash<=3": 1148,
+      "dhash<=6": 2456
+    },
+    "exact_with_different_label": 28
+  },
+  "settings": {
+    "n_boot": 2000,
+    "perturbations": [
+      "clean",
+      "dark",
+      "bright",
+      "low_contrast",
+      "blur",
+      "occlusion"
+    ],
+    "robustness_reference": "c0_vggbn"
+  }
+}

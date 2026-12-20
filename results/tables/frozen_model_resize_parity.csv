@@ -1,0 +1,4 @@
+resize,macro_f1,accuracy,agreement_with_PIL
+PIL (training transform),0.6564,0.674,1.0
+OpenCV INTER_AREA,0.6741,0.6903,0.9454
+OpenCV INTER_LINEAR,0.6841,0.701,0.8834

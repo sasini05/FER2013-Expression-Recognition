@@ -1,0 +1,5 @@
+,accuracy,accuracy,macro_precision,macro_precision,macro_recall,macro_recall,macro_f1,macro_f1,weighted_f1,weighted_f1
+,mean,std,mean,std,mean,std,mean,std,mean,std
+model,,,,,,,,,,
+baseline,0.5634,0.0028,0.5543,0.0261,0.5347,0.012,0.5393,0.0011,0.5606,0.0009
+final,0.6997,0.0019,0.6986,0.0142,0.6795,0.0055,0.6859,0.0104,0.6965,0.0038
