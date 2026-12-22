@@ -22,7 +22,7 @@ LIMIT_MS=25.0
 def time_ms(models, flip:bool, repeats:int)-> float:
     """Mediam milliseconds to predict one face (batch of 1, or 2 with the mirrored copy)"""
     face=torch.randn(1,1,IMAGE_SIZE,IMAGE_SIZE)
-    batch=torch.cat([face, torch.flip(face, dimes=[3])]) if flip else face
+    batch=torch.cat([face, torch.flip(face, dims=[3])]) if flip else face
 
     for _ in range(10):
         for model in models:
@@ -37,8 +37,10 @@ def time_ms(models, flip:bool, repeats:int)-> float:
 
 def main() -> None:
     parser=argparse.ArgumentParser(description="CPU inference time per face")
-    parser.add_argument("--configs", nargs="+", required=True, help="YAML config files for the models to benchmark")
+    parser.add_argument("--configs", nargs="+", required=True)
+    parser.add_argument("--repeats", type=int, default=200)
     args=parser.parse_args()
+
 
     print(f"CPU threads: {torch.get_num_threads()} | limit: {LIMIT_MS:.0f} ms per face(model only)")
     rows=[]

@@ -7,7 +7,7 @@ from src.config import IMAGE_SIZE, NUM_CLASSES
 class FERCNN(nn.Module):
     def __init__(self, channels=(32, 64, 128), convs_per_block: int = 1, 
                  batch_norm:bool=False, conv_dropout:float=0.0, fc_units:int=256, 
-                 fc_dropout: float=0.0, num_classes: int=NUM_CLASSES, in_channels: int=1, image_size:int=IMAGE_SIZE)
+                 fc_dropout: float=0.0, num_classes: int=NUM_CLASSES, in_channels: int=1, image_size:int=IMAGE_SIZE):
         super().__init__()
         layers=[]
         prev= in_channels
@@ -32,7 +32,7 @@ class FERCNN(nn.Module):
         classifier.append(nn.Linear(fc_units, num_classes))
         self.classifier=nn.Sequential(*classifier)
 
-        def forward(self, x:torch.Tensor) -> torch.Tensor:
+    def forward(self, x:torch.Tensor) -> torch.Tensor:
             return self.classifier(self.features(x))
 
 

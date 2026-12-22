@@ -25,7 +25,7 @@ from src.models import load_model_from_checkpoint
 from src.utils import ensure_dir, get_device
 
 def score(prob, y_true)-> dict:
-    """Accuracy, macro-F1 and calibaration (before & after temp scaling)"""
+    """Accuracy, macro-F1 and calibration (before & after temp scaling)"""
     metrics=compute_metrics(y_true, prob.argmax(axis=1))
     temp=fit_temperature(prob, y_true)
     return{
@@ -39,8 +39,8 @@ def score(prob, y_true)-> dict:
 
 def main() -> None:
     parser=argparse.ArgumentParser(description="Validation only inference options")
-    parser.add_argument("--experiment", nargs="+", required=True)
-    parser.add_argument("--seed", nargs="+", type=int, default=EXPERIMENT_SEEDS)
+    parser.add_argument("--experiments", nargs="+", required=True)
+    parser.add_argument("--seeds", nargs="+", type=int, default=EXPERIMENT_SEEDS)
     parser.add_argument("--run-dir", default=str(RUNS_DIR))
     parser.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
     parser.add_argument("--prefix", default="stage5c")
@@ -48,7 +48,7 @@ def main() -> None:
 
     runs_dir=resolve_path(args.runs_dir)
     device =get_device()
-    print(f"Reading runs from {run_dir}| device {device} | split {split_fingerprint()}")
+    print(f"Reading runs from {runs_dir}| device {device} | split {split_fingerprint()}")
     val_loader=create_val_loader({"data_dir": args.data_dir, "batch_size":256, "num_workers": 0})
 
     rows, temps=[], {}
@@ -58,7 +58,7 @@ def main() -> None:
         for s in args.seeds:
             run_dir=runs_dir/f"{exp}_seed{s}"
             if not (run_dir/"metrics.json").exists():
-                sys.exist(f"[STOP] {run_dir.name} is missingor unfinished")
+                sys.exit(f"[STOP] {run_dir.name} is missingor unfinished")
             recorded= json.loads((run_dir/"metrics.json").read_text())["val"]["macro_f1"]
             model, _= load_model_from_checkpoint(run_dir/"best.pt", device)
             for f in (False, True):
@@ -67,7 +67,7 @@ def main() -> None:
                 single[f].append({"seed": s, **score(prob, y_true)})
 
             if abs(single[False][-1]["macro_f1"]-recorded)> 1e-4:
-                sys.exist(f"[STOP] {run_dir.name}: macro-F1 {single[False][-1]['macro_f1']:.4f} "
+                sys.exit(f"[STOP] {run_dir.name}: macro-F1 {single[False][-1]['macro_f1']:.4f} "
                           f"does not match metrics.json {recorded:.4f}.")
             print(f" {run_dir.name}: macro-F1 {single[False][-1]['macro_f1']:.4f} "
                   f"(flip {single[True][-1]['macro_f1']:.4f}) - matches metrics.json")
@@ -76,7 +76,7 @@ def main() -> None:
             table=pd.DataFrame(single[flip])
             rows.append({
                 "experiment": exp, "option": "single+flip" if flip else "single",
-                "n_models":1, "seeds": " ".jooin(map(str,table["seed"])),
+                "n_models":1, "seeds": " ".join(map(str,table["seed"])),
                 "macro_f1_mean": table["macro_f1"].mean(), "macro_f1_std": table["macro_f1"].std(),
                 "macro_f1_min": table["macro_f1"].min(), "macro_f1_max" : table["macro_f1"].max(),
                 "accuracy_mean": table["accuracy"].mean(), "ece_mean": table["ece"].mean(), "temperature": " ".join(f"{t:.3f}" for t in table["temperature"]),
@@ -105,11 +105,11 @@ def main() -> None:
     result.to_csv(TABLES_DIR/f"{args.prefix}_inference_options.csv", index=False)
     (TABLES_DIR/f"{args.prefix}_temperatures.json").write_text(json.dumps(temps, indent=2))
 
-    pd.set_option("display_width", 220)
+    pd.set_option("display.width", 220)
     print("\nInference options (validation):")
     print(result.drop(columns=["temperature"]).to_string(index=False))
-    print(f"\nSaved results/tables/{args.prefix}_inference_options.csv and {args.prefix}_temperatures,json")
+    print(f"\nSaved results/tables/{args.prefix}_inference_options.csv and {args.prefix}_temperatures.json")
 
-    if __name__=="__main__":
+if __name__=="__main__":
         main()
     
