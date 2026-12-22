@@ -11,18 +11,18 @@ data:
 model:
   name: fer_vgg
   channels: [64, 128, 256, 512]
-  convs_perr_block: 2
+  convs_per_block: 2
   head_dropout: 0.0
 
 training:
   epochs: 60
-  optimizer: adamW
+  optimizer: adamw
   learning_rate: 0.001
   weight_decay: 0.01
   momentum: 0.9
   scheduler: cosine
   warmup_epochs: 3
   label_smoothing: 0.1
-  classs_weights: sqrt
+  class_weights: sqrt
   amp: true
   early_stopping_patience: null

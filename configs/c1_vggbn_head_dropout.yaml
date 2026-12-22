@@ -11,7 +11,7 @@ data:
 model:
   name: fer_vgg
   channels: [64, 128, 256, 512]
-  convs_perr_block: 2
+  convs_per_block: 2
   head_dropout: 0.3
 
 training:
@@ -23,6 +23,6 @@ training:
   scheduler: cosine
   warmup_epochs: 3
   label_smoothing: 0.1
-  classs_weights: false
+  class_weights: false
   amp: true
   early_stopping_patience: null
