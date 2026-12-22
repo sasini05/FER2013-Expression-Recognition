@@ -10,7 +10,7 @@ def train_one_epoch(model, loader, criterion, optimizer, device, scaler=None) ->
     use_amp=scaler is not None
     for images, labels in loader:
         images=images.to(device, non_blocking=True)
-        labels=labels.to(device, non_bllocking=True)
+        labels=labels.to(device, non_blocking=True)
 
         optimizer.zero_grad(set_to_none=True)
         with torch.autocast(device_type=device.type, enabled=use_amp):
@@ -48,7 +48,7 @@ def predict(model, loader, criterion, device):
         outputs=model(images)
         total_loss +=  criterion(outputs, labels).item()*labels.size(0)
         total_seen+= labels.size(0)
-        all_true.append(labels.cpu(),np())
+        all_true.append(labels.cpu().numpy())
         all_prob.append(torch.softmax(outputs, dim=1).cpu().numpy())
 
     y_true=np.concatenate(all_true)

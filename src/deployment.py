@@ -28,7 +28,7 @@ def load_deployment(path=DEPLOYMENT_YAML)-> dict:
 
 def  verify_checkpoints(deployment: dict) -> list:
     report=[]
-    for item in deployment["ccheckpoints"]:
+    for item in deployment["checkpoints"]:
         path=PROJECT_ROOT/item["path"]
         actual= sha256_of_file(path) if path.exists() else None
         report.append((item["path"], item["sha256"], actual, actual==item["sha256"]))
@@ -42,7 +42,7 @@ def load_ensemble(deployment: dict, device, verify:bool=True):
             details ="; ".join(f"{p}: expected {e[:12]}..., found {a[:12] + '...' if a else 'missing'}"
                                for p, e, a, _ in bad)
 
-            raise RuntimeError(f"Froxen checkpoint check failed- {details}")
+            raise RuntimeError(f"Frozen checkpoint check failed- {details}")
     models= [load_model_from_checkpoint(PROJECT_ROOT/item["path"], device)[0] for item in deployment['checkpoints']]
     return models
 
@@ -68,8 +68,8 @@ def predict_probs_per_model(models, x:torch.Tensor, device, batch_size:int=256) 
     return np.stack(outputs)
 
 
-def deployed_probs(deployment: dict, per_model_probs: np.ndarray, calibarated:bool=True)->np.ndarray:
+def deployed_probs(deployment: dict, per_model_probs: np.ndarray, calibrated:bool=True)->np.ndarray:
     probs=per_model_probs.mean(axis=0)
-    if calibarated and deployment.get("temperature"):
+    if calibrated and deployment.get("temperature"):
         probs=apply_temperature(probs, float(deployment["temperature"]))
     return probs

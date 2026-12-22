@@ -22,14 +22,14 @@ def split_fingerprint() -> str:
     for path in (TRAIN_SPLIT_CSV, VAL_SPLIT_CSV, NORM_STATS_JSON):
         text=Path(path).read_text(encoding="utf-8").replace("\r\n","\n")
         digest.update(text.encode("utf-8"))
-    return digest.hexadigest()[:12]
+    return digest.hexdigest()[:12]
 
 def load_norm_stats():
     stats=load_json(NORM_STATS_JSON)
     return stats["mean"], stats["std"]
 
 def get_eval_transform(mean:float, std: float):
-    return transforms.COmpose([
+    return transforms.Compose([
         transforms.Grayscale(num_output_channels=1),
         transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
         transforms.ToTensor(),
@@ -51,7 +51,7 @@ def get_train_transform(mean: float, std: float, augmentation: str= "none"):
         steps.append(transforms.ColorJitter(brightness=0.3, contrast=0.3))
     steps += [transforms.ToTensor(), transforms.Normalize(mean=[mean], std=[std])]
     if augmentation == "robust":
-        steps.append(transforms.RandomErasing(p=0.25, scale=(90.02, 0.15), ratio=(0.3, 3.3), value=0))
+        steps.append(transforms.RandomErasing(p=0.25, scale=(0.02, 0.15), ratio=(0.3, 3.3), value=0))
     return transforms.Compose(steps)
 
 
@@ -100,12 +100,12 @@ def _make_loader(dataset, data_cfg:dict, shuffle:bool, seed:int)-> DataLoader:
                       persistent_workers=num_workers>0, worker_init_fn=seed_worker, generator=torch.Generator().manual_seed(seed),)
 
 
-def create_train_val_loader(data_cfg: dict, seed: int=SEED, max_per_class:int=None):
+def create_train_val_loaders(data_cfg: dict, seed: int=SEED, max_per_class:int=None):
     mean, std=load_norm_stats()
     data_dir=resolve_path(data_cfg["data_dir"])
 
     train_df=load_split_df("train", max_per_class)
-    val_df=load_split_df("val", max-max_per_class)
+    val_df=load_split_df("val", max_per_class)
 
     print(f"Loading images into memory: train {len(train_df)}, validation {len(val_df)}...")
     train_set= FERDataset(train_df, data_dir, get_train_transform(mean, std, data_cfg["augmentation"]))

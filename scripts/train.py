@@ -41,7 +41,7 @@ DEFAULT_CONFIG={
     "description": "",
     "seed": SEED,
     "data": {"data_dir": "data/fer2013", "batch_size":64, "num_workers":2, "augmentation": "none"},
-    "model": {"name", "fer_cnn"},
+    "model": {"name": "fer_cnn"},
     "training": {
         "epochs": 40, "optimizer":"adam", "learning_rate":0.001, "weight_decay": 0.0,"momentum":0.9, "scheduler":"none", "class_weights":False, "early_stopping_patience": None,
         "warmup_epochs":0, "label_smoothing": 0.0, "amp":False,
@@ -84,7 +84,7 @@ def build_optimizer(model, train_cfg: dict):
 
     if name=="adam":
         return torch.optim.Adam(model.parameters(), lr=lr, weight_decay=wd)
-    if name=="adamW":
+    if name=="adamw":
             return torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
     if name=="sgd":
             return torch.optim.SGD(model.parameters(), lr=lr, momentum=train_cfg["momentum"], weight_decay=wd)
@@ -121,7 +121,7 @@ def  env_info(device)-> dict:
         "device": str(device),
         "gpu": torch.cuda.get_device_name(0) if device.type=="cuda" else None,
         "split_fingerprint": split_fingerprint(),
-        "started": datetime.now().isoformat(timespace="seconds")
+        "started": datetime.now().isoformat(timespec="seconds")
     }
 
 
@@ -145,7 +145,7 @@ def main() -> None:
     run_name= f"{cfg['experiment_name']}_seed{seed}"
     run_dir=runs_dir/run_name
     if (run_dir/"metrics.json").exists() and not args.overwrite:
-        sys.exist(f"Run '{run_name}' already finished in {run_dir}\n"
+        sys.exit(f"Run '{run_name}' already finished in {run_dir}\n"
                   f"Use --overwrite to replace it/ or choose different seed --seed")
     ensure_dir(run_dir)
 
@@ -169,7 +169,7 @@ def main() -> None:
     model=build_model(cfg["model"]). to(device)
     n_para=count_parameters(model)
 
-    with open(run_dir/"model_summary.txt", "w", encoding="utf-8", newline="\n") as file"
+    with open(run_dir/"model_summary.txt", "w", encoding="utf-8", newline="\n") as file:
         file.write(f"{model}\n\nTrainable parameters: {n_para:,}\n")
     print(f"Model: {n_para:,} trainable parameters")
 
@@ -182,7 +182,7 @@ def main() -> None:
     if wgt_mode:
         class_weights=compute_class_weights(train_loader.dataset.labels, mode=wgt_mode).to(device)
         print(f"CLass weights ({wgt_mode}):",{c: round(w,3) for c, w in zip(CLASS_NAMES, class_weights.tolist())})
-    label_smooth= float(train_cfg.get("label smoothing", 0.0) or 0.0)
+    label_smooth= float(train_cfg.get("label_smoothing", 0.0) or 0.0)
     if label_smooth:
         print(f"Lable smoothing: {label_smooth}")
     tr_criterion= nn.CrossEntropyLoss(weight=class_weights, label_smoothing=label_smooth)
@@ -199,7 +199,7 @@ def main() -> None:
     history=[]
     start_time=time.time()
 
-    for e in range(1, e+1):
+    for e in range(1, epochs+1):
         epoch_start= time.time()
         current_lr= optim.param_groups[0]["lr"]
         train_stats= train_one_epoch(model, train_loader, tr_criterion, optim, device, scaler=scaler)
@@ -236,11 +236,11 @@ def main() -> None:
         else:
             epochs_without_improvement +=1
 
-        print(f"Epoch {e:02d}/{e}) | "
-                f"train loss {train_stats["loss"]:.4f} acc {train_stats["accuracy"]:.4f} | "
-                f"val loss {val_stats["loss"]:.4f} acc {val_stats["accuracy"]:.4f} | "
-                f"macro-F1 {val_stats["macro_f1"]:.4f} | lr {current_lr:.1e} | "
-                f"{history[-1]['epoch']:.1f}s" + (" *best*" if improved else ""))
+        print(f"Epoch {e:02d}/{epochs} | "
+            f"train loss {train_stats['loss']:.4f} acc {train_stats['accuracy']:.4f} | "
+            f"val loss {val_stats['loss']:.4f} acc {val_stats['accuracy']:.4f} "
+            f"macro-F1 {val_stats['macro_f1']:.4f} | lr {current_lr:.1e} | "
+            f"{history[-1]['epoch_seconds']:.1f}s" + (" *best*" if improved else ""))
 
         if patience is not None and epochs_without_improvement >=patience:
             print(f"Eaarly stopping: no improvement for {patience} epochs")
@@ -265,7 +265,7 @@ def main() -> None:
     }, run_dir/"metrics.json")
 
     per_class_metrics(y_true, y_pred).to_csv(run_dir/"per_class_metrics.csv", lineterminator="\n")
-    top_confusions(y_true, y_pred).to_csv(run_dir/"top_confusion.csv", index=False, lineterminator="\n")
+    top_confusions(y_true, y_pred).to_csv(run_dir/"top_confusions.csv", index=False, lineterminator="\n")
 
     predictions=pd.DataFrame({
         "path": val_loader.dataset.paths,
@@ -276,7 +276,7 @@ def main() -> None:
 
     for idx, name in enumerate(CLASS_NAMES):
         predictions[f"prob_{name}"] = y_prob[:, idx].round(4)
-    predictions.to_csv(run_dir/"val_predictions.csv", index=False, lineterminator="/n")
+    predictions.to_csv(run_dir/"val_predictions.csv", index=False, lineterminator="\n")
 
 
     history_df=pd.DataFrame(history)

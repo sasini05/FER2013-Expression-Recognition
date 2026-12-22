@@ -1,9 +1,9 @@
-#prediction helpers - flip averaging/seed ensemble/temperature scaling/ECE (expected calibaration error)
+#prediction helpers - flip averaging/seed ensemble/temperature scaling/ECE (expected calibration error)
 
 import numpy as np
 import torch
 @torch.no_grad()
-def predict_probs(model, loader, device, flip: False):
+def predict_probs(model, loader, device, flip:bool= False):
     model.eval()
     all_prob, all_true = [], []
     for images, labels in loader:
@@ -32,7 +32,7 @@ def fit_temperature(prob:np.ndarray, y_true:np.ndarray, low:float=0.25, high:flo
     losses= [negative_log_likelihood(apply_temperature(prob, t),y_true) for t in fine]
     return round(float(fine[int(np.argmin(losses))]),3)
 
-def expected_calibaration_error(prob: np.ndarray, y_true: np.ndarray, n_bins: int=15) -> float:
+def expected_calibration_error(prob: np.ndarray, y_true: np.ndarray, n_bins: int=15) -> float:
     confidence=prob.max(axis=1)
     correct=prob.argmax(axis=1) == y_true
     edges=np.linspace(0.0, 1.0, n_bins+1)
