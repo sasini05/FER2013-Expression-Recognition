@@ -1,0 +1,10 @@
+# Webcam app settings - written by scripts/choose_confidence_threshold.py (validation only).
+uncertain_threshold: 0.55
+crop_margin: 0.1
+smoothing_frames: 8
+min_face_size: 60
+max_faces: 3
+chosen_on: validation set, frozen final model
+rule: lowest threshold with >= 80% accuracy of shown labels
+validation_coverage: 0.7325
+validation_accuracy_of_shown: 0.8026

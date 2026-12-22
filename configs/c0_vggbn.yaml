@@ -1,34 +1,28 @@
-# ============================================================
-# Stage 5C - C0: VGG-BN reference recipe
-# Reference model for Stage 5C. Variants C1-C3 differ from this file in ONE line (marked).
-# Design from Stage 5A/5B: batch norm + depth, global average pooling instead of a large
-# FC layer, augmentation kept, no conv dropout, weight decay + label smoothing, 60 epochs.
-# ============================================================
 experiment_name: c0_vggbn
 description: "VGG-BN 4x2 conv, GAP head, standard aug, AdamW wd 0.01, cosine + warm-up, label smoothing 0.1, 60 epochs"
 seed: 42
 
-data:
-  data_dir: data/fer2013          # overridden on Colab with --data-dir
+data: 
+  data_dir: data/fer2013
   batch_size: 64
-  num_workers: 2                  # DataLoader worker processes (smoke test forces 0)
-  augmentation: standard          # flip + rotation/shift/zoom (E3)
+  num_workers: 2
+  augmentation: standard
 
 model:
-  name: fer_vgg                   # VGG-style CNN with batch norm + global average pooling
-  channels: [64, 128, 256, 512]   # 4 blocks: 48 -> 24 -> 12 -> 6 -> 3
-  convs_per_block: 2
-  head_dropout: 0.0               # dropout before the final linear layer
+  name: fer_vgg
+  channels: [64, 128, 256, 512]
+  convs_perr_block: 2
+  head_dropout: 0.0
 
 training:
-  epochs: 60                      # fixed budget for every Stage 5C run (no early stopping)
-  optimizer: adamw                # Adam with decoupled weight decay
+  epochs: 60
+  optimizer: adamW
   learning_rate: 0.001
-  weight_decay: 0.01              # main regulariser instead of conv dropout
-  momentum: 0.9                   # used only by sgd
+  weight_decay: 0.01
+  momentum: 0.9
   scheduler: cosine
-  warmup_epochs: 3                # linear warm-up, then cosine decay to epoch 60
-  label_smoothing: 0.1            # softens noisy FER2013 labels, reduces overconfidence
-  class_weights: false            # false | balanced | sqrt
-  amp: true                       # mixed precision on the GPU (faster; off on CPU)
-  early_stopping_patience: null   # train all 60 epochs; the best epoch is still kept
+  warmup_epochs: 3
+  label_smoothing: 0.1
+  classs_weights: false
+  amp: true
+  early_stopping_patience: null
