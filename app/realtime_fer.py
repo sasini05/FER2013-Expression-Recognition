@@ -15,11 +15,27 @@ exactly as the training and test images were prepared:
 
 Predictions describe VISIBLE facial expressions, not a person's internal emotions.
 
+Stage 7B (speed and robustness; the model and its preprocessing are unchanged):
+  - face detection runs every 2nd frame (--detect-every); the boxes are reused in between,
+  - the number of CPU threads can be set (--threads) and --check benchmarks 1/2/4 threads,
+  - smoothing averages the last 0.5 s of predictions (--smoothing-seconds), so the label
+    reacts equally fast on fast and slow laptops (0 = the old 8-frame average),
+  - optional YuNet face detector (--detector yunet), off by default; it needs the file
+    models/face_detection_yunet_2023mar.onnx (see the README / Stage 7B notes).
+
+Sources and references:
+  - YuNet face-detection model: OpenCV Zoo (https://github.com/opencv/opencv_zoo, MIT licence);
+    Wu et al. (2023) "YuNet: A Tiny Millisecond-level Face Detector". Used for detection only.
+  - Haar cascade: shipped with OpenCV (cv2.data.haarcascades).
+  - This file was developed with assistance from Claude (Anthropic), then reviewed, run and
+    tested by the team; see docs/ai_use_log.md.
+
 Run from the project root (any OS: Windows, macOS, Linux):
     python app/realtime_fer.py --check        # first time on each laptop: setup check, no window
     python app/realtime_fer.py                # start the webcam app
     python app/realtime_fer.py --camera 1     # use another camera
     python app/realtime_fer.py --tester Visha --condition "daylight"   # live testing (Phase 8)
+    python app/realtime_fer.py --detector yunet                        # optional DNN detector
 
 Keys in the window:
     q or Esc   quit                         p   show/hide probability bars
@@ -30,6 +46,7 @@ Keys in the window:
 import argparse
 import csv
 import json
+import os
 import platform
 import sys
 import time
@@ -59,9 +76,21 @@ from src.deployment import (deployed_probs, load_deployment, load_ensemble,  # n
 
 APP_CONFIG = CONFIGS_DIR / "app.yaml"           # written by scripts/choose_confidence_threshold.py
 CASCADE_FILE = "haarcascade_frontalface_default.xml"
+YUNET_FILE = "face_detection_yunet_2023mar.onnx"   # optional; put it in models/ (git-ignored)
+YUNET_PAGE = ("https://huggingface.co/opencv/face_detection_yunet/tree/main (or "
+              "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)")
 WINDOW = "FER2013 - real-time expression recognition (q to quit)"
+SPEED_CSV = RESULTS_DIR / "tables" / "app_speed.csv"   # one row per laptop and thread setting (--check)
 DEFAULTS = {"uncertain_threshold": None, "crop_margin": 0.10, "smoothing_frames": 8,
-            "min_face_size": 60, "max_faces": 3}
+            "min_face_size": 60, "max_faces": 3,
+            # Stage 7B (can also be set on the command line)
+            "smoothing_seconds": 0.5,    # time window for smoothing; 0 or null = use smoothing_frames
+            "detect_every": 2,           # run face detection on every Nth frame (1 = every frame)
+            "detector": "haar",          # haar | yunet
+            "threads": 0}                # CPU threads for PyTorch; 0 = PyTorch's default
+LOG_HEADER = ["timestamp", "tester", "condition", "intended", "predicted", "confidence", "uncertain",
+              "correct", "second", "second_conf", "fps", "faces",
+              "detector", "detect_every", "threads", "smoothing"]
 
 # colours (BGR)
 WHITE, BLACK, GREEN, AMBER, GREY = (255, 255, 255), (0, 0, 0), (60, 180, 75), (0, 170, 255), (160, 160, 160)
@@ -134,6 +163,41 @@ def load_norm_stats() -> tuple:
     return float(stats["mean"]), float(stats["std"])
 
 
+def find_yunet(path=None) -> Path:
+    """Path of the optional YuNet face-detector file (models/ by default)."""
+    candidate = Path(path) if path else PROJECT_ROOT / "models" / YUNET_FILE
+    if not candidate.is_absolute():
+        candidate = PROJECT_ROOT / candidate
+    if not candidate.exists():
+        raise FileNotFoundError(
+            f"YuNet file not found: {candidate}. Download {YUNET_FILE} from {YUNET_PAGE} "
+            "and put it in models/ (about 230 kB). Or use --detector haar.")
+    return candidate
+
+
+def configure_threads(threads: int) -> int:
+    """Set PyTorch's CPU threads (0 = keep the default). Returns the number in use."""
+    if threads and threads > 0:
+        torch.set_num_threads(int(threads))
+    return torch.get_num_threads()
+
+
+def should_detect(frame_no: int, every: int) -> bool:
+    """Run detection on frames 1, 1+every, 1+2*every, ... (every <= 1 means every frame)."""
+    return every <= 1 or (frame_no - 1) % every == 0
+
+
+def live_log_path(log_dir: Path, day: str) -> Path:
+    """Today's live-test CSV. If an older file of today has a different header (written by the
+    pre-Stage-7B app), a second file is used, so one CSV never mixes two column layouts."""
+    path = log_dir / f"live_test_{day}.csv"
+    if path.exists():
+        with open(path, encoding="utf-8") as handle:
+            if handle.readline().strip().split(",") != LOG_HEADER:
+                return log_dir / f"live_test_{day}_b.csv"
+    return path
+
+
 # ---------------------------------------------------------------------------
 # Face preparation and smoothing (pure functions, unit-tested)
 # ---------------------------------------------------------------------------
@@ -166,13 +230,22 @@ class FaceTracker:
 
     A new detection is matched to the nearest face from earlier frames (by box centre);
     faces not seen for `max_missing` frames are forgotten.
+
+    Smoothing window:
+      window_s = None  -> average of the last `frames` predictions (original behaviour);
+      window_s = 0.5   -> average of the predictions from the last 0.5 seconds (Stage 7B), so the
+                          lag is the same on a 10 FPS and a 25 FPS laptop.
     """
 
-    def __init__(self, frames: int = 8, max_missing: int = 10):
-        self.frames, self.max_missing = frames, max_missing
-        self.tracks = []          # dicts: centre, size, history (deque), missing
+    MAX_HISTORY = 120             # safety cap for the time-based window
 
-    def update(self, boxes, probs) -> list:
+    def __init__(self, frames: int = 8, max_missing: int = 10, window_s: float = None):
+        self.frames, self.max_missing = frames, max_missing
+        self.window_s = window_s if window_s else None
+        self.tracks = []          # dicts: centre, history (deque of (time, probs)), missing
+
+    def update(self, boxes, probs, now: float = None) -> list:
+        now = time.perf_counter() if now is None else now
         for track in self.tracks:
             track["missing"] += 1
         smoothed = []
@@ -185,11 +258,16 @@ class FaceTracker:
                 if track["missing"] > 0 and dist < best_dist:
                     best, best_dist = track, dist
             if best is None:
-                best = {"history": deque(maxlen=self.frames)}
+                size = self.MAX_HISTORY if self.window_s else self.frames
+                best = {"history": deque(maxlen=size)}
                 self.tracks.append(best)
             best.update(centre=centre, missing=0)
-            best["history"].append(np.asarray(p, dtype=np.float64))
-            smoothed.append(np.mean(best["history"], axis=0))
+            history = best["history"]
+            history.append((now, np.asarray(p, dtype=np.float64)))
+            if self.window_s:
+                while len(history) > 1 and now - history[0][0] > self.window_s:
+                    history.popleft()     # keep only the last window_s seconds (always >= 1 entry)
+            smoothed.append(np.mean([q for _, q in history], axis=0))
         self.tracks = [t for t in self.tracks if t["missing"] <= self.max_missing]
         return smoothed
 
@@ -224,6 +302,65 @@ def detect_faces(detector, gray: np.ndarray, min_face: int, max_faces: int):
     return boxes[:max_faces]
 
 
+def yunet_to_boxes(faces, scale: float, min_face: int, max_faces: int) -> list:
+    """YuNet output rows [x, y, w, h, 10 landmark values, score] on the reduced image
+    -> (x, y, w, h) boxes in full-frame pixels, largest first, small faces dropped."""
+    if faces is None or len(faces) == 0:
+        return []
+    boxes = []
+    for row in np.asarray(faces, dtype=np.float32):
+        x, y, w, h = (float(v) / scale for v in row[:4])
+        if min(w, h) >= min_face:
+            boxes.append((int(round(x)), int(round(y)), int(round(w)), int(round(h))))
+    boxes.sort(key=lambda b: b[2] * b[3], reverse=True)
+    return boxes[:max_faces]
+
+
+class HaarDetector:
+    """Default detector: OpenCV's frontal-face Haar cascade (front-facing faces only)."""
+    name = "haar"
+
+    def __init__(self):
+        self.cascade = cv2.CascadeClassifier(find_cascade())
+
+    def detect(self, frame_bgr, gray, min_face: int, max_faces: int) -> list:
+        return detect_faces(self.cascade, gray, min_face, max_faces)
+
+
+class YuNetDetector:
+    """Optional detector: OpenCV's YuNet face-detection network (OpenCV >= 4.8, cv2.FaceDetectorYN).
+    Copes better with turned heads, distance and partly covered faces. Detection only: the
+    expression model, its input and its preprocessing are unchanged."""
+    name = "yunet"
+    WIDTH = 320                   # detection runs on a copy this wide (speed)
+
+    def __init__(self, model_path=None, score_threshold: float = 0.7):
+        if not hasattr(cv2, "FaceDetectorYN"):
+            raise RuntimeError("This OpenCV has no FaceDetectorYN (needs 4.8 or newer). Use --detector haar.")
+        self.path = find_yunet(model_path)
+        self.net = cv2.FaceDetectorYN.create(str(self.path), "", (self.WIDTH, 240), score_threshold, 0.3, 5000)
+        self.size = None
+
+    def detect(self, frame_bgr, gray, min_face: int, max_faces: int) -> list:
+        scale = min(1.0, self.WIDTH / frame_bgr.shape[1])
+        small = (cv2.resize(frame_bgr, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+                 if scale < 1 else frame_bgr)
+        height, width = small.shape[:2]
+        if self.size != (width, height):
+            self.net.setInputSize((width, height))
+            self.size = (width, height)
+        _, faces = self.net.detect(small)
+        return yunet_to_boxes(faces, scale, min_face, max_faces)
+
+
+def build_detector(name: str, yunet_model=None):
+    if name == "yunet":
+        return YuNetDetector(yunet_model)
+    if name == "haar":
+        return HaarDetector()
+    raise ValueError(f"Unknown detector '{name}' (use haar or yunet)")
+
+
 # ---------------------------------------------------------------------------
 # Drawing
 # ---------------------------------------------------------------------------
@@ -255,6 +392,34 @@ def draw_prob_bars(img, probs, class_names, x0=10, y0=40):
 # ---------------------------------------------------------------------------
 # Setup check (run on every laptop before the demo)
 # ---------------------------------------------------------------------------
+def median_ms(fn, repeats: int = 30, warmup: int = 5) -> float:
+    for _ in range(warmup):
+        fn()
+    times = []
+    for _ in range(repeats):
+        start = time.perf_counter()
+        fn()
+        times.append((time.perf_counter() - start) * 1000)
+    return float(np.median(times))
+
+
+def save_speed_rows(rows: list, args, detect_ms) -> None:
+    """Append this laptop's speed results to results/tables/app_speed.csv (for the report)."""
+    SPEED_CSV.parent.mkdir(parents=True, exist_ok=True)
+    new_file = not SPEED_CSV.exists()
+    with open(SPEED_CSV, "a", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        if new_file:
+            writer.writerow(["date", "tester", "os", "cpu_cores", "torch", "opencv", "threads",
+                             "model_ms_per_face", "detector", "detect_ms_per_frame"])
+        for row in rows:
+            writer.writerow([datetime.now().date().isoformat(), args.tester or "(not given)",
+                             f"{platform.system()} {platform.release()}", os.cpu_count(), torch.__version__,
+                             cv2.__version__, row["threads"], row["model_ms_per_face"], args.detector,
+                             "" if detect_ms is None else round(detect_ms, 1)])
+    print(f"  Speed results added to {SPEED_CSV.relative_to(PROJECT_ROOT)}")
+
+
 def run_check(args, settings) -> int:
     problems = []
     print("FER2013 webcam app - setup check")
@@ -281,24 +446,39 @@ def run_check(args, settings) -> int:
         print("  Uncertain threshold: not set (configs/app.yaml missing) - no 'Uncertain' label")
     else:
         print(f"  Uncertain threshold: {settings['uncertain_threshold']} (chosen on validation)")
+    try:
+        print(f"  YuNet (optional): found {find_yunet(args.yunet_model)}")
+    except FileNotFoundError:
+        message = f"  YuNet (optional): not found (only needed for --detector yunet; see {YUNET_PAGE})"
+        print(message)
+        if args.detector == "yunet":
+            problems.append(f"--detector yunet chosen but models/{YUNET_FILE} is missing")
+    print(f"  Settings     : detector {args.detector}, detection every {args.detect_every} frame(s), "
+          f"smoothing {args.smoothing_seconds or 0} s" + ("" if args.smoothing_seconds
+                                                         else f" ({settings['smoothing_frames']} frames)"))
 
+    speed_rows = []
     if not problems:
         recogniser = ExpressionRecognizer(args.device)
         face = np.random.default_rng(0).integers(0, 256, (IMAGE_SIZE, IMAGE_SIZE), dtype=np.uint8)
-        for _ in range(5):
-            recogniser.predict([face])
-        times = []
-        for _ in range(30):
-            start = time.perf_counter()
-            recogniser.predict([face])
-            times.append((time.perf_counter() - start) * 1000)
-        ms = float(np.median(times))
-        print(f"  Model speed  : {ms:.1f} ms per face (ensemble of {len(recogniser.models)})")
-        if ms > 50:
+        default_threads = torch.get_num_threads()
+        options = sorted({t for t in (1, 2, 4, default_threads) if t <= (os.cpu_count() or 1)})
+        print(f"  Model speed  : ensemble of {len(recogniser.models)}, CPU cores {os.cpu_count()} "
+              f"(PyTorch default {default_threads} threads)")
+        for threads in options:
+            torch.set_num_threads(threads)
+            ms = median_ms(lambda: recogniser.predict([face]))
+            speed_rows.append({"threads": threads, "model_ms_per_face": round(ms, 1)})
+            print(f"    {threads} thread(s): {ms:5.1f} ms per face")
+        best = min(speed_rows, key=lambda r: r["model_ms_per_face"])
+        torch.set_num_threads(default_threads)
+        print(f"    fastest: {best['threads']} thread(s) -> start the app with --threads {best['threads']}"
+              + ("  (same as the default)" if best["threads"] == default_threads else ""))
+        if best["model_ms_per_face"] > 50:
             print("  Note: slow CPU - the app will still run, at a lower frame rate.")
 
     print("  Cameras      :")
-    working = []
+    working, sample = [], None
     for index in range(args.check_cameras):
         try:
             cap, description = open_source(str(index))
@@ -306,11 +486,26 @@ def run_check(args, settings) -> int:
             cap.release()
             if ok:
                 working.append(index)
+                sample = frame if sample is None else sample
                 print(f"    {description}: OK, {frame.shape[1]}x{frame.shape[0]}")
         except RuntimeError:
             print(f"    camera {index}: not available")
     if not working:
         problems.append("No working camera found (check permissions and that no other app is using it).")
+
+    detect_ms = None
+    if sample is not None:
+        try:
+            detector = build_detector(args.detector, args.yunet_model)
+            gray = cv2.cvtColor(sample, cv2.COLOR_BGR2GRAY)
+            detect_ms = median_ms(lambda: detector.detect(sample, gray, settings["min_face_size"],
+                                                          settings["max_faces"]), repeats=20)
+            print(f"  Detection    : {detect_ms:.1f} ms per frame ({args.detector}, camera {working[0]} frame)")
+        except (FileNotFoundError, RuntimeError, cv2.error) as error:
+            problems.append(f"Face detector '{args.detector}' failed: {error}")
+
+    if speed_rows:
+        save_speed_rows(speed_rows, args, detect_ms)
 
     print("\nRESULT: " + ("PASS - start the app with: python app/realtime_fer.py"
                           + (f" --camera {working[0]}" if working and working[0] != 0 else "")
@@ -325,28 +520,34 @@ def run_check(args, settings) -> int:
 # ---------------------------------------------------------------------------
 def run_app(args, settings) -> int:
     threshold = settings["uncertain_threshold"] if args.uncertain_threshold is None else args.uncertain_threshold
+    threads = configure_threads(args.threads)
     recogniser = ExpressionRecognizer(args.device)
     names = recogniser.class_names
-    detector = cv2.CascadeClassifier(find_cascade())
+    detector = build_detector(args.detector, args.yunet_model)
     source = str(args.source) if args.source is not None else str(args.camera)
     cap, description = open_source(source)
     is_camera = source.isdigit()
-    tracker = FaceTracker(frames=settings["smoothing_frames"])
+    window_s = args.smoothing_seconds if args.smoothing_seconds else None
+    tracker = FaceTracker(frames=settings["smoothing_frames"], window_s=window_s)
+    smoothing_text = f"{window_s} s" if window_s else f"{settings['smoothing_frames']} frames"
 
     log_path = None
     if is_camera and not args.no_display:
         log_dir = RESULTS_DIR / "live_tests"
         log_dir.mkdir(parents=True, exist_ok=True)
-        log_path = log_dir / f"live_test_{datetime.now():%Y%m%d}.csv"
+        log_path = live_log_path(log_dir, f"{datetime.now():%Y%m%d}")
     intended = None
     show_bars, show_crop = True, True
     fps, last = 0.0, time.perf_counter()
     misses, frame_no = 0, 0
+    boxes = []                                   # last detected boxes (reused between detections)
+    fps_log, face_fps_log, detect_log, model_log = [], [], [], []  # for the session summary at the end
 
     print(f"Model: {recogniser.deployment['experiment']} ensemble of {len(recogniser.models)} "
           f"(hashes verified) | input: {description}")
     print(f"Uncertain below: {threshold if threshold is not None else 'not set'} | smoothing: "
-          f"{settings['smoothing_frames']} frames | crop margin: {settings['crop_margin']}")
+          f"{smoothing_text} | crop margin: {settings['crop_margin']}")
+    print(f"Detector: {detector.name}, every {args.detect_every} frame(s) | PyTorch threads: {threads}")
     if not args.no_display:
         print("Keys: q/Esc quit | 1-7 intended expression | space log row | p bars | c crop | s screenshot")
         cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
@@ -368,11 +569,17 @@ def run_app(args, settings) -> int:
                 frame = cv2.flip(frame, 1)                  # mirror view, like a selfie camera
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-            boxes = detect_faces(detector, gray, settings["min_face_size"], settings["max_faces"])
+            if should_detect(frame_no, args.detect_every):
+                start = time.perf_counter()
+                boxes = detector.detect(frame, gray, settings["min_face_size"], settings["max_faces"])
+                detect_log.append((time.perf_counter() - start) * 1000)
             results = []
             if boxes:
                 inputs = [to_model_input(crop_face(gray, b, settings["crop_margin"])) for b in boxes]
-                smoothed = tracker.update(boxes, recogniser.predict(inputs))
+                start = time.perf_counter()
+                probs = recogniser.predict(inputs)
+                model_log.append((time.perf_counter() - start) * 1000)
+                smoothed = tracker.update(boxes, probs)
                 results = list(zip(boxes, inputs, smoothed))
             else:
                 tracker.update([], [])
@@ -380,6 +587,13 @@ def run_app(args, settings) -> int:
             now = time.perf_counter()
             fps = 0.9 * fps + 0.1 * (1.0 / max(now - last, 1e-6)) if fps else 1.0 / max(now - last, 1e-6)
             last = now
+            if frame_no > 30:                                # skip the start-up frames
+                fps_log.append(fps)
+                if results:                                  # frames with a face (model ran)
+                    face_fps_log.append(fps)
+            for log in (fps_log, face_fps_log, detect_log, model_log):
+                if len(log) > 5000:
+                    del log[:1000]
 
             if args.no_display:
                 if results and frame_no % args.print_every == 0:
@@ -390,12 +604,7 @@ def run_app(args, settings) -> int:
                 continue
 
             # ---- draw ------------------------------------------------------------
-            for box, face48, probs in results:
-                x, y, w, h = box
-                text, _, _, uncertain = label_for(probs, names, threshold)
-                colour = AMBER if uncertain else GREEN
-                cv2.rectangle(frame, (x, y), (x + w, y + h), colour, 2)
-                put_text(frame, text, (x, max(y - 8, 20)), 0.7, BLACK, 2, bg=colour)
+            # Panels first, face boxes and labels last, so a label is never hidden under a panel.
             if results:
                 if show_bars:
                     draw_prob_bars(frame, results[0][2], names)
@@ -404,7 +613,13 @@ def run_app(args, settings) -> int:
                                            cv2.COLOR_GRAY2BGR)
                     frame[10:130, frame.shape[1] - 130:frame.shape[1] - 10] = preview
                     put_text(frame, "model input", (frame.shape[1] - 128, 145), 0.4, WHITE, 1, bg=BLACK)
-            else:
+            for box, face48, probs in results:
+                x, y, w, h = box
+                text, _, _, uncertain = label_for(probs, names, threshold)
+                colour = AMBER if uncertain else GREEN
+                cv2.rectangle(frame, (x, y), (x + w, y + h), colour, 2)
+                put_text(frame, text, (x, max(y - 8, 20)), 0.7, BLACK, 2, bg=colour)
+            if not results:
                 put_text(frame, "No face detected - face the camera, good front lighting", (10, 30), 0.6,
                          WHITE, 1, bg=BLACK)
             status = f"{fps:4.1f} FPS"
@@ -445,13 +660,12 @@ def run_app(args, settings) -> int:
                     with open(log_path, "a", newline="", encoding="utf-8") as handle:
                         writer = csv.writer(handle)
                         if new_file:
-                            writer.writerow(["timestamp", "tester", "condition", "intended", "predicted",
-                                             "confidence", "uncertain", "correct", "second", "second_conf",
-                                             "fps", "faces"])
+                            writer.writerow(LOG_HEADER)
                         writer.writerow([datetime.now().isoformat(timespec="seconds"), args.tester,
                                          args.condition, names[intended], names[top], round(conf, 3),
                                          uncertain, names[top] == names[intended], names[order[1]],
-                                         round(float(results[0][2][order[1]]), 3), round(fps, 1), len(results)])
+                                         round(float(results[0][2][order[1]]), 3), round(fps, 1), len(results),
+                                         detector.name, args.detect_every, threads, smoothing_text])
                     print(f"Logged: intended {names[intended]}, predicted {text}")
     except KeyboardInterrupt:
         pass
@@ -462,6 +676,12 @@ def run_app(args, settings) -> int:
                 cv2.destroyAllWindows()
             except cv2.error:
                 pass
+    if fps_log:
+        face_text = (f"{np.mean(face_fps_log):.1f} FPS with a face (min {np.min(face_fps_log):.1f}), "
+                     if face_fps_log else "no face seen, ")
+        print(f"Session: {face_text}{np.mean(fps_log):.1f} FPS overall | detection "
+              f"{np.median(detect_log) if detect_log else 0:.1f} ms ({detector.name}, every {args.detect_every}) | "
+              f"model {np.median(model_log) if model_log else 0:.1f} ms | threads {threads}")
     if log_path is not None and log_path.exists():
         print(f"Live-test log: {log_path.relative_to(PROJECT_ROOT)}")
     return 0
@@ -482,9 +702,26 @@ def main() -> None:
     parser.add_argument("--no-display", action="store_true", help="no window (for video files or tests)")
     parser.add_argument("--max-frames", type=int, default=0)
     parser.add_argument("--print-every", type=int, default=10)
+    # Stage 7B options (defaults come from configs/app.yaml or DEFAULTS)
+    parser.add_argument("--detector", choices=["haar", "yunet"], default=None,
+                        help="face detector (default haar; yunet needs models/" + YUNET_FILE + ")")
+    parser.add_argument("--yunet-model", default=None, help="path of the YuNet .onnx file")
+    parser.add_argument("--detect-every", type=int, default=None, help="detect faces every N frames (default 2)")
+    parser.add_argument("--threads", type=int, default=None, help="PyTorch CPU threads (0 = default)")
+    parser.add_argument("--smoothing-seconds", type=float, default=None,
+                        help="smoothing window in seconds (default 0.5; 0 = use smoothing_frames)")
     args = parser.parse_args()
     settings = load_app_settings()
-    sys.exit(run_check(args, settings) if args.check else run_app(args, settings))
+    for key in ("detector", "detect_every", "threads", "smoothing_seconds"):
+        if getattr(args, key) is None:
+            setattr(args, key, settings[key])
+    args.detect_every = max(1, int(args.detect_every))
+    if args.check:
+        sys.exit(run_check(args, settings))
+    try:
+        sys.exit(run_app(args, settings))
+    except (FileNotFoundError, RuntimeError) as error:     # missing file, camera or detector: no traceback
+        sys.exit(f"[STOP] {error}")
 
 
 if __name__ == "__main__":
