@@ -1,0 +1,34 @@
+# ============================================================
+# Stage 5D - C3 without batch normalisation
+# Question: how much does batch norm contribute inside the final model?
+# Identical to c3_vggbn_robust_aug.yaml except the line marked CHANGED.
+# ============================================================
+experiment_name: c3_no_batchnorm
+description: "C3 without batch normalisation"
+seed: 42
+
+data:
+  data_dir: data/fer2013          # overridden on Colab with --data-dir
+  batch_size: 64
+  num_workers: 2                  # DataLoader worker processes (smoke test forces 0)
+  augmentation: robust            # standard + brightness/contrast jitter + random erasing (as C3)
+
+model:
+  name: fer_vgg                   # VGG-style CNN with batch norm + global average pooling
+  channels: [64, 128, 256, 512]   # 4 blocks: 48 -> 24 -> 12 -> 6 -> 3
+  convs_per_block: 2
+  head_dropout: 0.0               # dropout before the final linear layer
+  batch_norm: false               # <-- CHANGED vs c3_vggbn_robust_aug (c3: true)
+
+training:
+  epochs: 60                      # fixed budget for every Stage 5C run (no early stopping)
+  optimizer: adamw                # Adam with decoupled weight decay
+  learning_rate: 0.001
+  weight_decay: 0.01              # main regulariser instead of conv dropout
+  momentum: 0.9                   # used only by sgd
+  scheduler: cosine
+  warmup_epochs: 3                # linear warm-up, then cosine decay to epoch 60
+  label_smoothing: 0.1            # softens noisy FER2013 labels, reduces overconfidence
+  class_weights: false            # false | balanced | sqrt
+  amp: true                       # mixed precision on the GPU (faster; off on CPU)
+  early_stopping_patience: null   # train all 60 epochs; the best epoch is still kept
