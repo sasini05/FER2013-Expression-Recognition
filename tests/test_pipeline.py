@@ -41,9 +41,8 @@ def test_norm_stats_are_plausible():
 
 
 
-# ---------------------------------------------------------------------------
 # Preprocessing
-# ---------------------------------------------------------------------------
+
 def test_eval_transform_output_shape_and_scale():
     mean, std = load_norm_stats()
     transform = get_eval_transform(mean, std)
@@ -72,14 +71,12 @@ def test_unknown_augmentation_is_rejected():
         get_train_transform(0.5, 0.25, augmentation="does_not_exist")
 
 
-# ---------------------------------------------------------------------------
 # Class weights
-# ---------------------------------------------------------------------------
 def test_class_weights_favour_rare_classes():
     labels = np.array([0] * 100 + [1] * 10 + list(range(2, NUM_CLASSES)) * 50)
     weights = compute_class_weights(labels)
-    assert weights.shape == (NUM_CLASSES,)
-    assert weights[1] > weights[0]                          # rarer class -> larger weight
+    assert weights.shape == (NUM_CLASSES) #rarer class ->larger weight
+    assert weights[1] > weights[0]
 
 
 # ---------------------------------------------------------------------------
