@@ -11,7 +11,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 cv2 = pytest.importorskip("cv2")
-from app.realtime_fer import FaceTracker, crop_face, label_for, to_model_input  # noqa: E402
+from app.realtime_fer import (LOG_HEADER, FaceTracker, crop_face, label_for, live_log_path,  # noqa: E402
+                              should_detect, to_model_input, yunet_to_boxes)
 from scripts.choose_confidence_threshold import choose_threshold, threshold_table  # noqa: E402
 
 
@@ -53,3 +54,33 @@ def test_threshold_rule_picks_lowest_threshold_meeting_target():
     assert isinstance(table, pd.DataFrame)
     # t = 0.50 shows 6 faces, 5 correct (83%); t = 0.45 adds a wrong one (5 of 7 = 71%)
     assert choose_threshold(table, 0.80) == 0.50
+
+
+# ---- Stage 7B ----------------------------------------------------------------
+def test_time_window_smoothing_forgets_old_predictions():
+    tracker = FaceTracker(frames=8, window_s=0.5)
+    a, b = np.eye(7)[0], np.eye(7)[1]
+    box = (100, 100, 50, 50)
+    tracker.update([box], [a], now=0.0)
+    assert np.allclose(tracker.update([box], [b], now=0.3)[0], (a + b) / 2)   # both inside 0.5 s
+    assert np.allclose(tracker.update([box], [b], now=0.9)[0], b)             # a is 0.9 s old: dropped
+
+
+def test_detection_runs_every_nth_frame():
+    assert [f for f in range(1, 8) if should_detect(f, 2)] == [1, 3, 5, 7]
+    assert all(should_detect(f, 1) for f in range(1, 5))
+
+
+def test_yunet_rows_become_full_frame_boxes():
+    faces = np.zeros((2, 15), dtype=np.float32)
+    faces[0, :4] = [10, 20, 40, 40]          # on a half-size copy -> 80x80 in the frame
+    faces[1, :4] = [100, 20, 20, 20]         # -> 40x40: smaller than min_face 60, dropped
+    assert yunet_to_boxes(faces, scale=0.5, min_face=60, max_faces=3) == [(20, 40, 80, 80)]
+    assert yunet_to_boxes(None, 0.5, 60, 3) == []
+
+
+def test_new_log_file_when_an_old_header_exists(tmp_path):
+    (tmp_path / "live_test_20261222.csv").write_text("timestamp,tester\n", encoding="utf-8")
+    assert live_log_path(tmp_path, "20261222").name == "live_test_20261222_b.csv"
+    (tmp_path / "live_test_20261223.csv").write_text(",".join(LOG_HEADER) + "\n", encoding="utf-8")
+    assert live_log_path(tmp_path, "20261223").name == "live_test_20261223.csv"
