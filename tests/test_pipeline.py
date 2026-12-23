@@ -1,59 +1,44 @@
-"""
-test_pipeline.py
-----------------
-Fast sanity tests for the data pipeline, model and metrics.
-
-Run from the project root:
-    python -m pytest -q
-
-Tests that need the image files are skipped automatically if data/fer2013 is missing.
-"""
+# Fast sanity tests for the data pipeline, model and metrics
+# Run from the project root: python -m pytest -q
 
 import numpy as np
 import pandas as pd
 import pytest
 import torch
 from PIL import Image
-
 from src.config import (CLASS_NAMES, DEFAULT_DATA_DIR, IMAGE_SIZE, NUM_CLASSES, TEST_INDEX_CSV,
                         TRAIN_SPLIT_CSV, VAL_SPLIT_CSV, load_config)
 from src.dataset import (FERDataset, compute_class_weights, get_eval_transform,
                          get_train_transform, load_norm_stats, load_split_df, split_fingerprint)
 from src.metrics import compute_metrics, per_class_metrics, top_confusions
 from src.models import build_model, count_parameters
+needs_data = pytest.mark.skip(not (DEFAULT_DATA_DIR / "train").is_dir(),
+                              reason="dataset not available at data/fer2013")
 
-needs_data = pytest.mark.skipif(not (DEFAULT_DATA_DIR / "train").is_dir(),
-                                reason="dataset not available at data/fer2013")
-
-
-# ---------------------------------------------------------------------------
-# Splits (Phase 2 outputs)
-# ---------------------------------------------------------------------------
+#  Splits (Phase 2 Outputs)
 def test_splits_do_not_overlap():
     train = pd.read_csv(TRAIN_SPLIT_CSV)
     val = pd.read_csv(VAL_SPLIT_CSV)
     test = pd.read_csv(TEST_INDEX_CSV)
     assert set(train["path"]).isdisjoint(val["path"])
     assert set(train["pixel_hash"]).isdisjoint(val["pixel_hash"])
+    #validation is carved from the train folder
     assert train["path"].str.startswith("train/").all()
-    assert val["path"].str.startswith("train/").all()      # validation is carved from the train folder
+    assert val["path"].str.startswith("train/").all()
     assert test["path"].str.startswith("test/").all()
-
 
 def test_all_classes_in_every_split():
     for csv_path in (TRAIN_SPLIT_CSV, VAL_SPLIT_CSV, TEST_INDEX_CSV):
         assert set(pd.read_csv(csv_path)["label"]) == set(CLASS_NAMES)
-
 def test_split_fingerprint_is_stable():
     first, second = split_fingerprint(), split_fingerprint()
     assert first == second
     assert len(first) == 12 and all(c in "0123456789abcdef" for c in first)
-
-
 def test_norm_stats_are_plausible():
     mean, std = load_norm_stats()
     assert 0.0 < mean < 1.0
     assert 0.0 < std < 0.5
+
 
 
 # ---------------------------------------------------------------------------

@@ -1,4 +1,7 @@
 
+# Test foe the webcam app helpers
+#Run: python -m pytest -q
+
 import sys
 from pathlib import Path
 import numpy as np
@@ -42,6 +45,7 @@ def test_threshold_rule_picks_lowest_threshold_meeting_target():
     table = threshold_table(conf, correct)
     assert isinstance(table, pd.DataFrame)
     assert choose_threshold(table, 0.80) == 0.50
+
 #--Stage 7B---
 def test_time_window_smoothing_forgets_old_predictions():
     tracker = FaceTracker(frame=8, window_s=0.5)
