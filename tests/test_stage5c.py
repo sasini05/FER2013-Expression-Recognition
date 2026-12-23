@@ -28,14 +28,15 @@ def test_fer_vgg_output_and_size():
 
 def test_fer_vgg_rejects_fer_cnn_options():
     with pytest.raises(ValueError):
-        build_model({"name": "fer_vgg", "fc_units": 256})
+        build_model({"name": "fer_vgg", "conv_dropout": 0.25})
 
 
 def test_variants_differ():
     c0=full_config("c0_vggbn")
     for n in STAGE5C[1:]:
         cfg= full_config(n)
-        changes= [(section, key) for section in ("data","model", "training") for key in c0[section] if c0[section][key] != cfg[section][key]]
+        same= lambda a, b: (a.lower() == b.lower()) if isinstance(a, str) and isinstance(b, str) else a == b   # adamW = adamw
+        changes= [(section, key) for section in ("data","model", "training") for key in c0[section] if not same(c0[section][key], cfg[section][key])]
         assert len(changes) == 1, (n, changes)
 
 
