@@ -40,10 +40,8 @@ def test_norm_stats_are_plausible():
     assert 0.0 < std < 0.5
 
 
-
-# ---------------------------------------------------------------------------
 # Preprocessing
-# ---------------------------------------------------------------------------
+
 def test_eval_transform_output_shape_and_scale():
     mean, std = load_norm_stats()
     transform = get_eval_transform(mean, std)
@@ -53,38 +51,31 @@ def test_eval_transform_output_shape_and_scale():
     expected = (128 / 255 - mean) / std
     assert torch.allclose(tensor, torch.full_like(tensor, expected), atol=1e-4)
 
-
 def test_eval_transform_handles_webcam_sized_colour_crop():
-    """A colour face crop of any size must become a 1x48x48 tensor (needed in Phase 7)."""
+    #A colour face crop of any size must become a 1x48x48 tensor (needed in Phase 7)
     transform = get_eval_transform(*load_norm_stats())
     colour_crop = Image.fromarray(np.random.randint(0, 255, (130, 110, 3), dtype=np.uint8))
     assert transform(colour_crop).shape == (1, IMAGE_SIZE, IMAGE_SIZE)
-
 
 def test_augmentation_keeps_shape():
     transform = get_train_transform(*load_norm_stats(), augmentation="standard")
     image = Image.fromarray(np.random.randint(0, 255, (IMAGE_SIZE, IMAGE_SIZE), dtype=np.uint8))
     assert transform(image).shape == (1, IMAGE_SIZE, IMAGE_SIZE)
 
-
 def test_unknown_augmentation_is_rejected():
     with pytest.raises(ValueError):
         get_train_transform(0.5, 0.25, augmentation="does_not_exist")
 
 
-# ---------------------------------------------------------------------------
 # Class weights
-# ---------------------------------------------------------------------------
 def test_class_weights_favour_rare_classes():
     labels = np.array([0] * 100 + [1] * 10 + list(range(2, NUM_CLASSES)) * 50)
     weights = compute_class_weights(labels)
     assert weights.shape == (NUM_CLASSES,)
-    assert weights[1] > weights[0]                          # rarer class -> larger weight
+    assert weights[1] > weights[0] # rarer class -> larger weight
 
-
-# ---------------------------------------------------------------------------
 # Model
-# ---------------------------------------------------------------------------
+
 def test_baseline_model_from_config():
     model = build_model(load_config("configs/baseline.yaml")["model"])
     output = model(torch.randn(4, 1, IMAGE_SIZE, IMAGE_SIZE))
