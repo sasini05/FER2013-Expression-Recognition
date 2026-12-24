@@ -23,12 +23,12 @@ def threshold_table(confidence:np.ndarray, correct:np.ndarray)-> pd.DataFrame:
     for t in THRESHOLDS:
         shown= confidence>=t
         rows.append({"threshold": float(t), "coverage": float(shown.mean()), 
-        "accuracyof_shown": float(correct[shown].mean()) if shown.any() 
+        "accuracy_of_shown": float(correct[shown].mean()) if shown.any() 
         else float("nan")})
 
     return pd.DataFrame(rows)
 
-def choose_thresh(table:pd.DataFrame, target:float)-> float:
+def choose_threshold(table:pd.DataFrame, target:float)-> float:
     ok= table[table["accuracy_of_shown"] >= target]
     return float(ok["threshold"].min()) if len(ok) else float(table["threshold"].max())
 
@@ -41,7 +41,7 @@ def main() -> None:
 
     deployment=load_deployment()
     device= get_device()
-    models= load_ensemble()
+    models= load_ensemble(deployment, device)
     mean, std = load_norm_stats()
     val= load_split_df("val")
     images= load_gray_images(val["path"], resolve_path(args.data_dir))
@@ -49,7 +49,7 @@ def main() -> None:
     y= val['label_idx'].to_numpy()
 
     table= threshold_table(probs.max(1), probs.argmax(1)==y)
-    threshold= choose_thresh(table, args.target)
+    threshold= choose_threshold(table, args.target)
     ensure_dir(TABLES_DIR)
     table.round(4).to_csv(TABLES_DIR/"app_threshold_validation.csv", index=False)
     print(table.round(3).to_string(index=False))

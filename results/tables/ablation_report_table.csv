@@ -1,4 +1,4 @@
-﻿experiment,Changed setting(s),Accuracy,Macro-precision,Macro-recall,Macro-F1,Δ macro-F1,Best epoch,Final train–val gap
+﻿experiment,Changed setting(s),Accuracy,Macro-precision,Macro-recall,Macro-F1,Δ macro-F1,Best epoch,Final train-val gap
 baseline,(reference),0.546 ± 0.004,0.539 ± 0.029,0.505 ± 0.012,0.514 ± 0.001,+0.000,13.7,0.455
 e1_batchnorm,model.batch_norm: False -> True,0.572 ± 0.020,0.558 ± 0.030,0.515 ± 0.012,0.524 ± 0.010,+0.010,10.0,0.437
 e2_dropout,model.conv_dropout: 0.0 -> 0.25; model.fc_dropout: 0.0 -> 0.5,0.594 ± 0.005,0.601 ± 0.020,0.539 ± 0.007,0.554 ± 0.009,+0.041,37.3,0.129

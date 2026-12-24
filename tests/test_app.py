@@ -17,7 +17,7 @@ from app.realtime_fer import (LOG_HEADER, FaceTracker, crop_face, label_for, liv
 from scripts.choose_confidence_threshold import choose_threshold, threshold_table 
 
 def test_crop_is_square_and_padded_at_the_edge():
-    gray = np.arange(100 * 120, dtype=np.uint32).reshape(100, 120).astype(np.units)
+    gray = np.arange(100 * 120, dtype=np.uint32).reshape(100, 120).astype(np.uint8)
     inside = crop_face(gray, (40, 30, 20, 30), margin=0.1)
     edge = crop_face(gray, (0,0,50,50), margin=0.2)
     assert inside.shape == (36,36)
@@ -48,7 +48,7 @@ def test_threshold_rule_picks_lowest_threshold_meeting_target():
 
 #--Stage 7B---
 def test_time_window_smoothing_forgets_old_predictions():
-    tracker = FaceTracker(frame=8, window_s=0.5)
+    tracker = FaceTracker(frames=8, window_s=0.5)
     a, b = np.eye(7)[0], np.eye(7)[1]
     box = (100, 100, 50, 50)
     tracker.update([box], [a], now=0.0)
@@ -58,7 +58,7 @@ def test_detection_runs_every_nth_frame():
     assert [f for f in range(1, 8) if should_detect(f, 2)] == [1, 3, 5, 7]
     assert all(should_detect(f, 1) for f in range(1, 5))
 def test_yunet_rows_become_full_frame_boxes():
-    faces = np.zero((2, 15), dtype=np.float32)
+    faces = np.zeros((2, 15), dtype=np.float32)
     faces[0, :4] = [10, 20, 40, 40]
     faces[1, :4] = [100, 20, 20, 20]
     assert yunet_to_boxes(faces, scale=0.5, min_face=60, max_faces=3) == [(20, 40, 80, 80)]

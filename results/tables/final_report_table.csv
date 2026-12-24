@@ -1,13 +1,13 @@
-﻿experiment,Changed setting(s),Accuracy,Macro-F1,Δ macro-F1,Clear,Best epoch,Final train–val gap
-final_no_dropout,"data.augmentation: none -> standard; model.channels: [32, 64, 128] -> [64, 128, 256]; model.convs_per_block: 1 -> 2; training.scheduler: none -> cosine",0.644 ± 0.005,0.609 ± 0.007,+0.095,True,31.3,0.078
-final_no_augmentation,"model.channels: [32, 64, 128] -> [64, 128, 256]; model.conv_dropout: 0.0 -> 0.25; model.convs_per_block: 1 -> 2; model.fc_dropout: 0.0 -> 0.5; training.scheduler: none -> cosine",0.612 ± 0.008,0.577 ± 0.010,+0.063,True,30.7,0.209
-e3_augmentation,data.augmentation: none -> standard,0.613 ± 0.008,0.570 ± 0.009,+0.057,True,37.0,0.049
-e2_dropout,model.conv_dropout: 0.0 -> 0.25; model.fc_dropout: 0.0 -> 0.5,0.594 ± 0.005,0.554 ± 0.009,+0.041,True,37.3,0.129
-final_no_lr_schedule,"data.augmentation: none -> standard; model.channels: [32, 64, 128] -> [64, 128, 256]; model.conv_dropout: 0.0 -> 0.25; model.convs_per_block: 1 -> 2; model.fc_dropout: 0.0 -> 0.5",0.614 ± 0.001,0.530 ± 0.008,+0.016,True,38.0,-0.025
-e7_depth,model.convs_per_block: 1 -> 2,0.564 ± 0.005,0.525 ± 0.009,+0.012,True,8.3,0.437
-e5_lr_schedule,training.scheduler: none -> cosine,0.549 ± 0.004,0.522 ± 0.007,+0.009,True,23.3,0.452
-final_model,"data.augmentation: none -> standard; model.channels: [32, 64, 128] -> [64, 128, 256]; model.conv_dropout: 0.0 -> 0.25; model.convs_per_block: 1 -> 2; model.fc_dropout: 0.0 -> 0.5; training.scheduler: none -> cosine",0.617 ± 0.005,0.522 ± 0.008,+0.008,True,33.3,-0.017
-e6_width,"model.channels: [32, 64, 128] -> [64, 128, 256]",0.550 ± 0.003,0.521 ± 0.003,+0.007,True,7.7,0.458
-final_no_width,data.augmentation: none -> standard; model.conv_dropout: 0.0 -> 0.25; model.convs_per_block: 1 -> 2; model.fc_dropout: 0.0 -> 0.5; training.scheduler: none -> cosine,0.611 ± 0.004,0.519 ± 0.011,+0.005,False,32.3,-0.012
-baseline,(reference),0.546 ± 0.004,0.514 ± 0.001,+0.000,False,13.7,0.455
-final_no_depth,"data.augmentation: none -> standard; model.channels: [32, 64, 128] -> [64, 128, 256]; model.conv_dropout: 0.0 -> 0.25; model.fc_dropout: 0.0 -> 0.5; training.scheduler: none -> cosine",0.590 ± 0.008,0.487 ± 0.016,-0.026,False,35.0,-0.049
+﻿experiment,Description,Accuracy,Macro-F1,Δ macro-F1,Clear improvement,Best epoch,Final train-val gap
+final_no_dropout,Final model without dropout,0.644 ± 0.005,0.609 ± 0.007,+0.095,True,31.3,0.078
+final_no_augmentation,Final model without augmentation,0.612 ± 0.008,0.577 ± 0.010,+0.063,True,30.7,0.209
+e3_augmentation,"Baseline + standard augmentation (flip, +-10 deg rotation, 10% shift, 0.9-1.1 zoom)",0.613 ± 0.008,0.570 ± 0.009,+0.057,True,37.0,0.049
+e2_dropout,"Baseline + dropout (0.25 after each conv block, 0.5 before the output layer)",0.594 ± 0.005,0.554 ± 0.009,+0.041,True,37.3,0.129
+final_no_lr_schedule,Final model without cosine LR schedule,0.614 ± 0.001,0.530 ± 0.008,+0.016,True,38.0,-0.025
+e7_depth,Baseline with 2 conv layers per block (6 conv layers in total),0.564 ± 0.005,0.525 ± 0.009,+0.012,True,8.3,0.437
+e5_lr_schedule,Baseline + cosine learning-rate schedule,0.549 ± 0.004,0.522 ± 0.007,+0.009,True,23.3,0.452
+final_model,Baseline + dropout + augmentation + cosine LR + width (64/128/256) + depth (2 convs/block),0.617 ± 0.005,0.522 ± 0.008,+0.008,True,33.3,-0.017
+e6_width,Baseline with doubled filters per conv block (64/128/256),0.550 ± 0.003,0.521 ± 0.003,+0.007,True,7.7,0.458
+final_no_width,Final model without width,0.611 ± 0.004,0.519 ± 0.011,+0.005,False,32.3,-0.012
+baseline,"3 conv blocks (32/64/128 filters), ReLU, max-pooling, FC-256; Adam lr=0.001; no regularisation",0.546 ± 0.004,0.514 ± 0.001,+0.000,False,13.7,0.455
+final_no_depth,Final model without depth,0.590 ± 0.008,0.487 ± 0.016,-0.026,False,35.0,-0.049
