@@ -1,22 +1,13 @@
-
-
 import json
 import os
 import random
 from pathlib import Path
-
 import numpy as np
 import torch
-
 from src.config import SEED
 
 
 def set_seed(seed: int = SEED, deterministic: bool = True) -> None:
-    """Seed Python, NumPy and PyTorch so experiments are repeatable.
-
-    deterministic=True makes cuDNN choose deterministic algorithms
-    (slightly slower on GPU, but results are reproducible).
-    """
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)
     np.random.seed(seed)
@@ -28,19 +19,16 @@ def set_seed(seed: int = SEED, deterministic: bool = True) -> None:
 
 
 def get_device() -> torch.device:
-    """Return the GPU if available, otherwise the CPU."""
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 def ensure_dir(path) -> Path:
-    """Create a folder (and its parents) if it does not exist, and return it."""
     path = Path(path)
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def _to_builtin(obj):
-    """Convert NumPy / Path objects into types the json module can write."""
     if isinstance(obj, np.integer):
         return int(obj)
     if isinstance(obj, np.floating):
@@ -53,7 +41,6 @@ def _to_builtin(obj):
 
 
 def save_json(data: dict, path) -> None:
-    """Save a dictionary as nicely formatted JSON (LF line endings on every OS)."""
     path = Path(path)
     ensure_dir(path.parent)
     with open(path, "w", encoding="utf-8", newline="\n") as file:
@@ -62,6 +49,5 @@ def save_json(data: dict, path) -> None:
 
 
 def load_json(path) -> dict:
-    """Load a JSON file into a dictionary."""
     with open(path, "r", encoding="utf-8") as file:
         return json.load(file)
