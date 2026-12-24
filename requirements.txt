@@ -4,9 +4,11 @@ numpy
 pandas
 matplotlib
 scikit-learn
+scipy
 opencv-python>=4.10,<5
 pillow
 pyyaml
 tqdm
 ipykernel
+notebook
 pytest
