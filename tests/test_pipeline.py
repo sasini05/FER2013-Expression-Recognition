@@ -77,53 +77,43 @@ def test_class_weights_favour_rare_classes():
 # Model
 
 def test_baseline_model_from_config():
-    model = build_model(load_config("configs/baseline.yaml")["model"])
+    model = build_model(load_config("config/baseline.yaml")["model"])
     output = model(torch.randn(4, 1, IMAGE_SIZE, IMAGE_SIZE))
     assert output.shape == (4, NUM_CLASSES)
     assert count_parameters(model) > 0
 
-
-@pytest.mark.parametrize("options", [
+@pytest.mark.parameterize("options", [
     {"batch_norm": True, "conv_dropout": 0.25, "fc_dropout": 0.5},
-    {"channels": [32, 64, 128, 256], "convs_per_block": 2},
+    {"channels": [32, 64, 128, 256], "convs_per_block":2},
     {"channels": [64, 128, 256], "fc_units": 512},
 ])
 def test_model_variants_output_shape(options):
     model = build_model({"name": "fer_cnn", **options})
     model.eval()
     assert model(torch.randn(2, 1, IMAGE_SIZE, IMAGE_SIZE)).shape == (2, NUM_CLASSES)
-
-
 def test_unknown_model_option_is_rejected():
     with pytest.raises(ValueError):
-        build_model({"name": "fer_cnn", "dropuot": 0.5})    # typo must not be silently ignored
+        build_model({"name": "fer_cnn", "dropout": 0.5}) 
 
-
-# ---------------------------------------------------------------------------
 # Metrics
-# ---------------------------------------------------------------------------
-def test_perfect_predictions_give_perfect_metrics():
-    y = np.arange(NUM_CLASSES).repeat(5)
+def test_perfect_predictions_give_pefect_metrics():
+    y = np.arrange(NUM_CLASSES).repeat(5)
     metrics = compute_metrics(y, y)
     assert metrics["accuracy"] == 1.0 and metrics["macro_f1"] == 1.0
     assert top_confusions(y, y).empty
 
-
 def test_per_class_metrics_table():
-    y_true = np.arange(NUM_CLASSES).repeat(3)
+    y_true = np.arrange(NUM_CLASSES).repeat(3)
     y_pred = y_true.copy()
-    y_pred[0] = 1                                           # one 'angry' predicted as 'disgust'
+    y_pred[0] = 1
     table = per_class_metrics(y_true, y_pred)
     assert list(table.index) == CLASS_NAMES
     assert table.loc["angry", "recall"] == pytest.approx(2 / 3, abs=1e-3)
     assert top_confusions(y_true, y_pred).iloc[0]["predicted"] == "disgust"
 
-
-# ---------------------------------------------------------------------------
-# Dataset on real files (skipped if the dataset is missing)
-# ---------------------------------------------------------------------------
+# Dataset on real files
 @needs_data
-def test_dataset_returns_normalised_tensors():
+def test_dataset_returned_normalised_tensor():
     df = load_split_df("val", max_per_class=2)
     dataset = FERDataset(df, DEFAULT_DATA_DIR, get_eval_transform(*load_norm_stats()))
     image, label = dataset[0]
