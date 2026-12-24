@@ -1,24 +1,18 @@
-
-
 from pathlib import Path
-
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 import numpy as np
 import pandas as pd
 from PIL import Image
-
 from src.config import CLASS_NAMES, IMAGE_SIZE, NUM_CLASSES, SEED
 from src.utils import ensure_dir
 
-# Consistent, colour-blind-friendly series colours used in every figure (in this fixed order)
 SERIES_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]
 TEXT_COLOR = "#333333"
 GRID_COLOR = "#e5e5e5"
 
 
 def style_axes(ax) -> None:
-    """Apply a clean, consistent style: light horizontal grid, no top/right borders."""
     ax.spines[["top", "right"]].set_visible(False)
     ax.spines[["left", "bottom"]].set_color("#999999")
     ax.yaxis.grid(True, color=GRID_COLOR, linewidth=0.8)
@@ -27,16 +21,13 @@ def style_axes(ax) -> None:
 
 
 def save_figure(fig, path, dpi: int = 200) -> None:
-    """Save a figure as PNG for the report."""
     path = Path(path)
     ensure_dir(path.parent)
     fig.savefig(path, dpi=dpi, bbox_inches="tight", facecolor="white")
     print(f"Saved figure: {path.name}")
 
 
-def plot_grouped_bars(table: pd.DataFrame, columns, labels, title: str, ylabel: str,
-                      value_format: str = "{:.0f}"):
-    """Grouped bar chart: one group per class (table index), one bar per column."""
+def plot_grouped_bars(table: pd.DataFrame, columns, labels, title: str, ylabel: str, value_format: str = "{:.0f}"):
     x = np.arange(len(table))
     n_series = len(columns)
     width = 0.8 / n_series
@@ -59,7 +50,6 @@ def plot_grouped_bars(table: pd.DataFrame, columns, labels, title: str, ylabel: 
 
 
 def plot_sample_grid(split_df: pd.DataFrame, data_dir, n_per_class: int = 8, seed: int = SEED):
-    """Grid of random example images: one row per class."""
     rng = np.random.default_rng(seed)
     fig, axes = plt.subplots(NUM_CLASSES, n_per_class,
                              figsize=(n_per_class * 1.1, NUM_CLASSES * 1.2))
@@ -80,7 +70,6 @@ def plot_sample_grid(split_df: pd.DataFrame, data_dir, n_per_class: int = 8, see
 
 
 def plot_mean_faces(split_df: pd.DataFrame, data_dir):
-    """Average image of each class - shows the typical face position and expression cues."""
     fig, axes = plt.subplots(1, NUM_CLASSES, figsize=(NUM_CLASSES * 1.6, 2.4))
     for ax, class_name in zip(axes, CLASS_NAMES):
         paths = split_df.loc[split_df["label"] == class_name, "path"]
@@ -96,15 +85,9 @@ def plot_mean_faces(split_df: pd.DataFrame, data_dir):
     return fig
 
 
+# training curves and confusion matrices
 
-# ===========================================================================
-# Phase 3: training curves and confusion matrices
-# ===========================================================================
 def plot_training_curves(history: pd.DataFrame, best_epoch: int = None, title: str = "Training curves"):
-    """Three panels: loss, accuracy (train vs validation) and validation macro-F1.
-
-    A dashed line marks the best epoch (the checkpoint that was kept).
-    """
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.2))
     panels = [
         ("Loss", [("train_loss", "Training"), ("val_loss", "Validation")]),
@@ -129,7 +112,6 @@ def plot_training_curves(history: pd.DataFrame, best_epoch: int = None, title: s
 
 
 def plot_confusion_matrix(cm: np.ndarray, title: str = "Confusion matrix", normalized: bool = False):
-    """Heatmap of a confusion matrix (rows = true class, columns = predicted class)."""
     fig, ax = plt.subplots(figsize=(7, 6))
     image = ax.imshow(cm, cmap="Blues", vmin=0, vmax=1 if normalized else None)
     fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04,
@@ -152,15 +134,9 @@ def plot_confusion_matrix(cm: np.ndarray, title: str = "Confusion matrix", norma
     return fig
 
 
+# multi-seed curves, per-class metrics, error analysis
 
-# ===========================================================================
-# Phase 4: multi-seed curves, per-class metrics, error analysis
-# ===========================================================================
 def plot_seed_curves(histories: dict, title: str = "Training curves (mean ± std over seeds)"):
-    """Loss, accuracy and validation macro-F1 averaged over seeds, with a ±1 std band.
-
-    histories: {seed: history DataFrame}
-    """
     combined = pd.concat([h.assign(seed=s) for s, h in histories.items()], ignore_index=True)
     grouped = combined.groupby("epoch")
     mean, std = grouped.mean(numeric_only=True), grouped.std(numeric_only=True).fillna(0)
@@ -190,7 +166,6 @@ def plot_seed_curves(histories: dict, title: str = "Training curves (mean ± std
 
 
 def plot_per_class_metrics(summary: pd.DataFrame, title: str = "Per-class validation metrics"):
-    """Grouped bars of precision, recall and F1 per class (mean over seeds, error bar = std)."""
     x = np.arange(len(summary))
     metrics = ["precision", "recall", "f1"]
     width = 0.8 / len(metrics)
@@ -216,12 +191,7 @@ def plot_per_class_metrics(summary: pd.DataFrame, title: str = "Per-class valida
     return fig
 
 
-def plot_misclassified_examples(predictions: pd.DataFrame, data_dir, pairs, n_per_pair: int = 6,
-                                title: str = "Most confident validation errors"):
-    """One row per (true, predicted) pair, showing the most confident wrong predictions.
-
-    Pairs with no such errors in `predictions` are skipped.
-    """
+def plot_misclassified_examples(predictions: pd.DataFrame, data_dir, pairs, n_per_pair: int = 6, title: str = "Most confident validation errors"):
     pairs = [(t, p) for t, p in pairs
              if ((predictions["true_label"] == t) & (predictions["pred_label"] == p)).any()]
     if not pairs:
@@ -249,9 +219,7 @@ def plot_misclassified_examples(predictions: pd.DataFrame, data_dir, pairs, n_pe
     return fig
 
 
-def plot_confidence_histogram(predictions: pd.DataFrame,
-                              title: str = "Prediction confidence: correct vs incorrect"):
-    """Distribution of the model's top-class probability for correct and wrong predictions."""
+def plot_confidence_histogram(predictions: pd.DataFrame, title: str = "Prediction confidence: correct vs incorrect"):
     correct = predictions["true_label"] == predictions["pred_label"]
     bins = np.linspace(0, 1, 21)
     fig, ax = plt.subplots(figsize=(8, 4.2))
@@ -268,18 +236,19 @@ def plot_confidence_histogram(predictions: pd.DataFrame,
 
 
 
-# ===========================================================================
-# Phase 5: comparing experiments
-# ===========================================================================
+# Experiment comparison plots
+
 REFERENCE_COLOR = "#555555"
 EXPERIMENT_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2",
                      "#ec4647"]
 
 
-def plot_experiment_comparison(seed_table: pd.DataFrame, reference: str, metric: str = "val_macro_f1",
+def plot_experiment_comparison(seed_table: pd.DataFrame, 
+                               reference: str,
+                               metric: str = "val_macro_f1",
                                ylabel: str = "Validation macro-F1",
                                title: str = "Experiment comparison (mean ± std over seeds)"):
-    """Bar per experiment (mean), error bar (std), dots (individual seeds), dashed reference line."""
+    
     experiments = list(dict.fromkeys(seed_table["experiment"]))
     stats = seed_table.groupby("experiment")[metric].agg(["mean", "std"]).reindex(experiments)
     x = np.arange(len(experiments))
@@ -310,10 +279,7 @@ def plot_experiment_comparison(seed_table: pd.DataFrame, reference: str, metric:
 
 def plot_experiment_curves(histories_by_experiment: dict, reference: str,
                            title: str = "Validation behaviour per experiment (mean over seeds)"):
-    """Mean validation macro-F1, validation loss and train-validation accuracy gap per epoch.
-
-    histories_by_experiment: {experiment: {seed: history DataFrame}}
-    """
+    """Compare validation behaviour across experiments."""
     fig, axes = plt.subplots(1, 3, figsize=(17, 4.6))
     panels = [("val_macro_f1", "Validation macro-F1"), ("val_loss", "Validation loss"),
               ("gap", "Train − validation accuracy")]
@@ -341,10 +307,7 @@ def plot_experiment_curves(histories_by_experiment: dict, reference: str,
 
 
 def plot_per_class_delta(delta: pd.DataFrame, title: str = "Change in per-class F1 vs baseline"):
-    """Heatmap of per-class changes (rows = experiments, columns = classes).
-
-    Blue = better than the reference, red = worse, grey = no change.
-    """
+   
     from matplotlib.colors import LinearSegmentedColormap
     cmap = LinearSegmentedColormap.from_list("diverging", ["#ec4647", "#efefef", "#257de0"])
     limit = max(0.01, float(np.nanmax(np.abs(delta.to_numpy()))))
