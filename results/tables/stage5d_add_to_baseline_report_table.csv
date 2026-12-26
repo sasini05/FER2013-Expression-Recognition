@@ -1,0 +1,12 @@
+﻿experiment,Description,Accuracy,Macro-F1,Δ macro-F1,Clear improvement,Best epoch,Final train-val gap
+e3_augmentation,"Baseline + standard augmentation (flip, +-10 deg rotation, 10% shift, 0.9-1.1 zoom)",0.613 ± 0.008,0.570 ± 0.009,+0.057,True,37.0,0.049
+e11_robust_augmentation,Baseline with robust augmentation,0.611 ± 0.002,0.564 ± 0.003,+0.050,True,35.3,0.012
+e13_60_epochs,Baseline trained for 60 epochs instead of 40,0.553 ± 0.005,0.526 ± 0.005,+0.012,True,7.0,0.458
+e7_depth,Baseline with 2 conv layers per block (6 conv layers in total),0.564 ± 0.005,0.525 ± 0.009,+0.012,True,8.3,0.437
+e1_batchnorm,Baseline + batch normalisation after every convolution,0.572 ± 0.020,0.524 ± 0.010,+0.010,False,10.0,0.437
+e5_lr_schedule,Baseline + cosine learning-rate schedule,0.549 ± 0.004,0.522 ± 0.007,+0.009,True,23.3,0.452
+e9_adamw_weight_decay,Baseline with AdamW and weight decay 0.01,0.548 ± 0.011,0.522 ± 0.005,+0.009,True,8.0,0.456
+e12_four_blocks,Baseline with 4 conv blocks of 64/128/256/512 filters (C3's size),0.553 ± 0.010,0.521 ± 0.010,+0.007,False,14.3,0.451
+baseline,"3 conv blocks (32/64/128 filters), ReLU, max-pooling, FC-256; Adam lr=0.001; no regularisation",0.546 ± 0.004,0.514 ± 0.001,+0.000,False,13.7,0.455
+e10_label_smoothing,Baseline with label smoothing 0.1,0.540 ± 0.007,0.512 ± 0.002,-0.002,False,18.3,0.472
+e8_gap_head,Baseline with a global-average-pooling head instead of Flatten + FC-256,0.549 ± 0.007,0.501 ± 0.007,-0.013,False,30.0,0.221

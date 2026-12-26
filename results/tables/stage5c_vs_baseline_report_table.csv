@@ -1,0 +1,6 @@
+﻿experiment,Description,Accuracy,Macro-F1,Δ macro-F1,Clear improvement,Best epoch,Final train-val gap
+c3_vggbn_robust_aug,C0 + brightness/contrast jitter + random erasing,0.684 ± 0.004,0.666 ± 0.006,+0.153,True,46.0,0.208
+c0_vggbn,"VGG-BN 4x2 conv, GAP head, standard aug, AdamW wd 0.01, cosine + warm-up, label smoothing 0.1, 60 epochs",0.684 ± 0.008,0.666 ± 0.004,+0.152,True,49.3,0.264
+c1_vggbn_head_dropout,C0 + dropout 0.3 before the final linear layer,0.680 ± 0.002,0.666 ± 0.002,+0.152,True,45.3,0.255
+c2_vggbn_sqrt_weights,C0 + square-root class weights in the training loss,0.679 ± 0.004,0.662 ± 0.005,+0.148,True,36.0,0.269
+baseline,"3 conv blocks (32/64/128 filters), ReLU, max-pooling, FC-256; Adam lr=0.001; no regularisation",0.546 ± 0.004,0.514 ± 0.001,+0.000,False,13.7,0.455
