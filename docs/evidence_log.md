@@ -10,55 +10,35 @@ all reflect the work that was carried out.
 
 ## Conventions used throughout the logy
 
+| Item | Value |
+|---|---|
+| Classes (labels 0–6) | angry, disgust, fear, happy, neutral, sad, surprise |
+| Split | StratifiedGroupKFold, 7 folds, seed 42, groups = pixel hash; 24,608 training and 4,101 validation images |
+| Split fingerprint | `7dee3c10197f`, recorded by every reported run |
+| Normalisation | Mean 0.508443, standard deviation 0.254844 (training split only) |
+| Seeds | 42, 43, 44; results are the mean ± sample standard deviation |
+| Main metric | Validation macro-F1; accuracy is secondary |
+| Test set | Listed by file name only until the final evaluation (E10) |
 
-  -----------------------------------------------------------------------
-  Item                                Value
-  ----------------------------------- -----------------------------------
-  Classes (labels 0--6)               angry, disgust, fear, happy,
-                                      neutral, sad, surprise
-
-  Split                               StratifiedGroupKFold, 7 folds, seed
-                                      42, groups = pixel hash; 24,608
-                                      training and 4,101 validation
-                                      images
-
-  Split fingerprint                   `7dee3c10197f`, recorded by every
-                                      reported run
-
-  Normalisation                       Mean 0.508443, standard deviation
-                                      0.254844 (training split only)
-
-  Seeds                               42, 43, 44; results are reported as
-                                      the mean ± sample standard
-                                      deviation
-
-  Main metric                         Validation macro-F1; accuracy is
-                                      used as a secondary metric
-
-  Test set                            File names were recorded, but the
-                                      images were not opened until the
-                                      final evaluation (E10)
-  -----------------------------------------------------------------------
-
-------------------------------------------------------------------------
-
+---
+  
 ## E01 – Dataset inspection and validation split · 2026-12-17
 
-The training folder contains 28,709 images. All of them are readable, and each image is 48×48 pixels in grayscale. Twelve images
+- The training folder contains 28,709 images. All of them are readable, and each image is 48×48 pixels in grayscale. Twelve images
 were almost blank. The test folder contains 7,178 files; these were
 listed, but the images were not opened at this stage.
 
-The duplicate check found 2,271 images grouped into 1,035 sets of
+- The duplicate check found 2,271 images grouped into 1,035 sets of
 identical pictures within the training folder. Thirty-nine of these
 groups contained images with conflicting labels. No images were removed.
 Instead, images belonging to the same group were kept together on the
 same side of the training/validation split.
 
-The class proportions were well balanced across the two parts of the
+- The class proportions were well balanced across the two parts of the
 split: the largest difference was just 0.01 percentage points. Repeating
 the split produced the same file assignments.
 
-There is still a noticeable class imbalance in the dataset. The happy
+- There is still a noticeable class imbalance in the dataset. The happy
 class contains 7,215 images, while disgust contains only 436, a ratio of
 16.5 : 1. The validation split contains 62 disgust images.
 
@@ -75,14 +55,15 @@ they were provided and does not open any test images.
 All models were retrained using the updated split. The earlier version
 has been retained in the Git history under the tag `v1-excluded-split`.
 
-  Model (old split, validation)   Macro-F1
-  ------------------------------- -----------------
-  Baseline                        0.5274 ± 0.0023
-  Augmentation                    0.5792
-  Dropout                         0.5667
-  Batch normalisation             0.5330
-  Cosine schedule                 0.5317
-  Class weights                   0.4997
+  | Model (old split, validation) | Macro-F1 |
+|---|---|
+| Baseline | 0.5274 ± 0.0023 |
+| Augmentation | 0.5792 |
+| Dropout | 0.5667 |
+| Batch normalisation | 0.5330 |
+| Cosine schedule | 0.5317 |
+| Class weights | 0.4997 |
+
 
 The results showed a similar pattern on both splits: the same strategies
 tended to provide the largest improvements.
@@ -114,12 +95,12 @@ connected layer with 256 units.
 loss and the Adam optimiser, with a learning rate of 0.001 and a batch
 size of 64. No regularisation is applied in this baseline.
 
-  Validation metric   Baseline
-  ------------------- -----------------
-  Accuracy            0.5458 ± 0.0042
-  Macro precision     0.5386 ± 0.0291
-  Macro recall        0.5046 ± 0.0121
-  Macro-F1            0.5138 ± 0.0011
+| Validation metric | Baseline |
+|---|---|
+| Accuracy | 0.5458 ± 0.0042 |
+| Macro precision | 0.5386 ± 0.0291 |
+| Macro recall | 0.5046 ± 0.0121 |
+| Macro-F1 | 0.5138 ± 0.0011 |
 
 - The validation loss reaches its lowest point around epochs 3--4. By the
 final epoch, the difference between training and validation accuracy is
@@ -135,35 +116,16 @@ Related files: `results/tables/baseline_*`, notebook 03 Section 1.
 
 ## E05 – Ablation study E1–E7 · [date]
 
----------------------------------------------------------------------------
-  Experiment     Change          Macro-F1       Difference     Clear
-                                                               improvement
-  -------------- --------------- -------------- -------------- --------------
-  E3             Augmentation    0.5703 ±       +0.057         Yes
-                 (flip,          0.0095                        
-                 rotation,                                     
-                 shift, zoom)                                  
+| Experiment | Change | Macro-F1 | Difference | Clear improvement |
+|---|---|---|---|---|
+| E3 | Augmentation (flip, rotation, shift, zoom) | 0.5703 ± 0.0095 | +0.057 | Yes |
+| E2 | Dropout 0.25 / 0.5 | 0.5545 ± 0.0091 | +0.041 | Yes |
+| E7 | Two convolutions per block | 0.5254 ± 0.0089 | +0.012 | Yes |
+| E1 | Batch normalisation | 0.5241 ± 0.0098 | +0.010 | No |
+| E5 | Cosine learning-rate schedule | 0.5224 ± 0.0071 | +0.009 | Yes |
+| E6 | Doubled filters (64/128/256) | 0.5210 ± 0.0028 | +0.007 | Yes |
+| E4 | Balanced class weights | 0.5127 ± 0.0083 | −0.001 | No |
 
-  E2             Dropout 0.25 /  0.5545 ±       +0.041         Yes
-                 0.5             0.0091                        
-
-  E7             Two             0.5254 ±       +0.012         Yes
-                 convolutions    0.0089                        
-                 per block                                     
-
-  E1             Batch           0.5241 ±       +0.010         No
-                 normalisation   0.0098                        
-
-  E5             Cosine          0.5224 ±       +0.009         Yes
-                 learning-rate   0.0071                        
-                 schedule                                      
-
-  E6             Doubled filters 0.5210 ±       +0.007         Yes
-                 (64/128/256)    0.0028                        
-
-  E4             Balanced class  0.5127 ±       −0.001         No
-                 weights         0.0083                        
-  ---------------------------------------------------------------------------
 
 **Decision (rule 3):** E2, E3, E5, E6 and E7 were selected for the
 combined model because they met the study's definition of a clear
@@ -179,14 +141,14 @@ Related Files: `results/tables/ablation_*`.
 
 ## E06 – Combined model and leave-one-out · 2026-12-17
 
- Configuration                          Macro-F1          Accuracy
-  -------------------------------------- ----------------- ----------
-  Without dropout (`final_no_dropout`)   0.6087 ± 0.0068   0.6445
-  Without augmentation                   0.5765 ± 0.0103   0.6116
-  Without cosine schedule                0.5298 ± 0.0076   0.6135
-  All five changes (`final_model`)       0.5222 ± 0.0080   0.6172
-  Without extra width                    0.5189 ± 0.0107   0.6111
-  Without extra depth                    0.4873 ± 0.0159   0.5903
+| Configuration | Macro-F1 | Accuracy |
+|---|---|---|
+| Without dropout (`final_no_dropout`) | 0.6087 ± 0.0068 | 0.6445 |
+| Without augmentation | 0.5765 ± 0.0103 | 0.6116 |
+| Without cosine schedule | 0.5298 ± 0.0076 | 0.6135 |
+| All five changes (`final_model`) | 0.5222 ± 0.0080 | 0.6172 |
+| Without extra width | 0.5189 ± 0.0107 | 0.6111 |
+| Without extra depth | 0.4873 ± 0.0159 | 0.5903 |
 
 - The results suggest that using dropout and augmentation together caused
 too much regularisation. In particular, performance on disgust and fear
@@ -221,23 +183,12 @@ and 512 filters across the blocks. Batch normalisation is used, followed
 by global average pooling and one linear output layer. The model
 contains 4,689,735 parameters.
 
-  -----------------------------------------------------------------------
-  Configuration                       Content
-  ----------------------------------- -----------------------------------
-  C0                                  Standard augmentation, AdamW
-                                      (learning rate 0.001, weight decay
-                                      0.01), cosine schedule with 3
-                                      warm-up epochs, label smoothing
-                                      0.1, 60 epochs
-
-  C1                                  C0 + dropout 0.3 before the last
-                                      layer
-
-  C2                                  C0 + square-root class weights
-
-  C3                                  C0 + brightness and contrast
-                                      changes + random erasing
-  -----------------------------------------------------------------------
+| Configuration | Content |
+|---|---|
+| C0 | Standard augmentation, AdamW (learning rate 0.001, weight decay 0.01), cosine schedule with 3 warm-up epochs, label smoothing 0.1, 60 epochs |
+| C1 | C0 + dropout 0.3 before the last layer |
+| C2 | C0 + square-root class weights |
+| C3 | C0 + brightness and contrast changes + random erasing |
 
 **Rules fixed before training**
 
@@ -259,41 +210,19 @@ contains 4,689,735 parameters.
 The four VGG-style configurations were compared using three seeds. Their
 validation results are shown below.
 
-  ---------------------------------------------------------------------------
-  Configuration   Macro-F1 (3    Against        Accuracy       Macro-F1 of
-                  seeds)         baseline                      the 3-seed
-                                                               ensemble
-  --------------- -------------- -------------- -------------- --------------
-  **C3**          **0.6664 ±     +0.153         0.6841         0.6841
-                  0.0065**                                     
+| Configuration | Macro-F1 (3 seeds) | Against baseline | Accuracy | Macro-F1 of the 3-seed ensemble |
+|---|---|---|---|---|
+| **C3** | **0.6664 ± 0.0065** | +0.153 | 0.6841 | 0.6841 |
+| C0 | 0.6660 ± 0.0036 | +0.152 | 0.6841 | 0.6867 |
+| C1 | 0.6657 ± 0.0023 | +0.152 | 0.6799 | 0.6876 |
+| C2 | 0.6622 ± 0.0052 | +0.148 | 0.6791 | 0.6774 |
 
-  C0              0.6660 ±       +0.152         0.6841         0.6867
-                  0.0036                                       
-
-  C1              0.6657 ±       +0.152         0.6799         0.6876
-                  0.0023                                       
-
-  C2              0.6622 ±       +0.148         0.6791         0.6774
-                  0.0052                                       
-  ---------------------------------------------------------------------------
-
-Different inference options were also considered for C3.
-
-  -----------------------------------------------------------------------
-  Option for C3     Macro-F1          ms per face       Allowed (rule C)
-  ----------------- ----------------- ----------------- -----------------
-  Single model      0.6664            --                --
-
-  Single model +    0.6758            --                Yes, but the
-  flip                                                  ensemble scores
-                                                        higher
-
-  **Ensemble of 3   **0.6841**        18.0              Yes
-  seeds**                                               
-
-  Ensemble + flip   0.6886            32.3              No
-  -----------------------------------------------------------------------
-
+| Option for C3 | Macro-F1 | ms per face | Allowed (rule C) |
+|---|---|---|---|
+| Single model | 0.6664 | – | – |
+| Single model + flip | 0.6758 | – | Yes, but the ensemble scores higher |
+| **Ensemble of 3 seeds** | **0.6841** | 18.0 | Yes |
+| Ensemble + flip | 0.6886 | 32.3 | No |
 **Decision.** Rule A selected C3. Its worst seed scored 0.6602, which is
 above the 0.6152 threshold required by rule B. Under rule C, the
 three-seed ensemble was selected. Since none of C1--C3 clearly
@@ -310,16 +239,11 @@ ensemble results.
 
 ## E09 – Final model frozen · 2026-12-20
 
- --------------------------------------------------------------------------------------------------------
-  Checkpoint                          SHA-256
-  ----------------------------------- --------------------------------------------------------------------
-  `c3_vggbn_robust_aug_seed42.pt`     `A0E3DCFBE3A592B1AD9D777A33A39B431626485C05276BEB2AC8F7DC53D7E6FD`
-
-  `c3_vggbn_robust_aug_seed43.pt`     `9688232797773645A070422EA8CB138B528135219FAE35FFF831A1EA9B89100E`
-
-  `c3_vggbn_robust_aug_seed44.pt`     `FC64FF4EAC642D1F1EC4371BF0BBBA1A6294C0AB809CC69A703EED7FE62C518C`
-  --------------------------------------------------------------------------------------------------------
-
+| Checkpoint | SHA-256 |
+|---|---|
+| `c3_vggbn_robust_aug_seed42.pt` | `A0E3DCFBE3A592B1AD9D777A33A39B431626485C05276BEB2AC8F7DC53D7E6FD` |
+| `c3_vggbn_robust_aug_seed43.pt` | `9688232797773645A070422EA8CB138B528135219FAE35FFF831A1EA9B89100E` |
+| `c3_vggbn_robust_aug_seed44.pt` | `FC64FF4EAC642D1F1EC4371BF0BBBA1A6294C0AB809CC69A703EED7FE62C518C` |
 - The temperature value is 0.97. The frozen checkpoint files reproduce the
 validation results: macro-F1 of 0.6841 and accuracy of 0.7010.
 
@@ -344,17 +268,11 @@ and robustness tests using altered images.
 
 The test results were not used to make further changes to the model.
 
-  -----------------------------------------------------------------------
-  Model                   Accuracy                Macro-F1
-  ----------------------- ----------------------- -----------------------
-  Baseline (3 seeds)      0.5634 ± 0.0028         0.5393 ± 0.0011
-
-  C3, single models (3    0.6997 ± 0.0019         0.6859 ± 0.0104
-  seeds)                                          
-
-  **Final model           **0.7183** \[0.7073,    **0.7094** \[0.6940,
-  (ensemble)**            0.7290\]                0.7230\]
-  -----------------------------------------------------------------------
+| Model | Accuracy | Macro-F1 |
+|---|---|---|
+| Baseline (3 seeds) | 0.5634 ± 0.0028 | 0.5393 ± 0.0011 |
+| C3, single models (3 seeds) | 0.6997 ± 0.0019 | 0.6859 ± 0.0104 |
+| **Final model (ensemble)** | **0.7183** [0.7073, 0.7290] | **0.7094** [0.6940, 0.7230] |
 
 Compared with the baseline (seed 43), the final ensemble improved
 accuracy by 0.152 \[0.140, 0.163\] and macro-F1 by 0.171 \[0.156,
@@ -379,19 +297,10 @@ errors by rate were fear being predicted as sad (19%), disgust as angry
 The models were also tested on altered images to check how well they
 handled changes in image quality and appearance.
 
-  ----------------------------------------------------------------------------
-  Macro-F1   Clean      Dark       Bright     Low        Blur       Covered
-  on altered                                  contrast              
-  test                                                              
-  images                                                            
-  ---------- ---------- ---------- ---------- ---------- ---------- ----------
-  C0         0.701      0.676      0.626      0.673      0.400      0.374
-  ensemble                                                          
-
-  C3         0.709      0.707      0.688      0.691      0.470      0.568
-  ensemble                                                          
-  (final)                                                           
-  ----------------------------------------------------------------------------
+| Macro-F1 on altered test images | Clean | Dark | Bright | Low contrast | Blur | Covered |
+|---|---|---|---|---|---|---|
+| C0 ensemble | 0.701 | 0.676 | 0.626 | 0.673 | 0.400 | 0.374 |
+| C3 ensemble (final) | 0.709 | 0.707 | 0.688 | 0.691 | 0.470 | 0.568 |
 
 **Related files:** `results/test_evaluation.json`,
 `results/tables/test_*`, notebook 03 Section 6.
@@ -423,23 +332,13 @@ confidence threshold.
 The following results were recorded on a Lenovo T470 with a face in view
 on 2026-12-23.
 
-  -----------------------------------------------------------------------
-  Setting (Lenovo T470,   Mean FPS                Minimum FPS
-  face in view,                                   
-  2026-12-23)                                     
-  ----------------------- ----------------------- -----------------------
-  Detection on every      11.9                    8.8
-  frame, 8-frame                                  
-  smoothing (run 1)                               
+ | Setting (Lenovo T470, face in view, 2026-12-23) | Mean FPS | Minimum FPS |
+|---|---|---|
+| Detection on every frame, 8-frame smoothing (run 1) | 11.9 | 8.8 |
+| Same setting (run 2) | 11.9 | 9.0 |
+| **Detection on every second frame, 0.5 s smoothing** | **14.1** | 10.4 |
+| Same, with 4 threads | 14.1 | 11.4 |
 
-  Same setting (run 2)    11.9                    9.0
-
-  **Detection on every    **14.1**                10.4
-  second frame, 0.5 s                             
-  smoothing**                                     
-
-  Same, with 4 threads    14.1                    11.4
-  -----------------------------------------------------------------------
 
 **Decision:** Detection will run on every second frame, with predictions
 smoothed over 0.5 seconds. This setting increased the frame rate by 18%.
@@ -481,56 +380,34 @@ of 27 `c3_*` runs.
 
 **Part A -- one component added to the baseline (0.5138 ± 0.0011)**
 
-  Experiment   Component                      Macro-F1          Difference   Clear improvement
-  ------------ ------------------------------ ----------------- ------------ -------------------
-  E3           Standard augmentation          0.5703 ± 0.0095   +0.057       Yes
-  E11          Robust augmentation            0.5636 ± 0.0028   +0.050       Yes
-  E13          60 epochs                      0.5256 ± 0.0052   +0.012       Yes
-  E7           Two convolutions per block     0.5254 ± 0.0089   +0.012       Yes
-  E1           Batch normalisation            0.5241 ± 0.0098   +0.010       No
-  E5           Cosine schedule                0.5224 ± 0.0071   +0.009       Yes
-  E9           AdamW with weight decay 0.01   0.5223 ± 0.0046   +0.009       Yes
-  E12          Four blocks, 64--512 filters   0.5210 ± 0.0100   +0.007       No
-  E10          Label smoothing 0.1            0.5118 ± 0.0024   −0.002       No
-  E8           Global average pooling         0.5008 ± 0.0074   −0.013       No
+ | Experiment | Component | Macro-F1 | Difference | Clear improvement |
+|---|---|---|---|---|
+| E3 | Standard augmentation | 0.5703 ± 0.0095 | +0.057 | Yes |
+| E11 | Robust augmentation | 0.5636 ± 0.0028 | +0.050 | Yes |
+| E13 | 60 epochs | 0.5256 ± 0.0052 | +0.012 | Yes |
+| E7 | Two convolutions per block | 0.5254 ± 0.0089 | +0.012 | Yes |
+| E1 | Batch normalisation | 0.5241 ± 0.0098 | +0.010 | No |
+| E5 | Cosine schedule | 0.5224 ± 0.0071 | +0.009 | Yes |
+| E9 | AdamW with weight decay 0.01 | 0.5223 ± 0.0046 | +0.009 | Yes |
+| E12 | Four blocks, 64–512 filters | 0.5210 ± 0.0100 | +0.007 | No |
+| E10 | Label smoothing 0.1 | 0.5118 ± 0.0024 | −0.002 | No |
+| E8 | Global average pooling | 0.5008 ± 0.0074 | −0.013 | No |
+
 
 **Part B -- one component removed from C3 (0.6664; seeds 0.6658, 0.6731,
 0.6602)**
 
-  -----------------------------------------------------------------------------
-  Removed         Macro-F1       Seed range       Difference     Contributes
-  --------------- -------------- ---------------- -------------- --------------
-  Network size (3 0.6125         0.6079--0.6150   −0.054         Yes
-  blocks, 32--128                                                
-  filters)                                                       
-
-  Depth (1        0.6291         0.6256--0.6333   −0.037         Yes
-  convolution per                                                
-  block)                                                         
-
-  Batch           0.6362         0.6288--0.6419   −0.030         Yes
-  normalisation                                                  
-
-  Cosine schedule 0.6570         0.6535--0.6602   −0.009         No (tie)
-  and warm-up                                                    
-
-  60 epochs (40   0.6591         0.6512--0.6659   −0.007         No
-  instead)                                                       
-
-  Global average  0.6597         0.6485--0.6655   −0.007         No
-  pooling (FC-256                                                
-  instead)                                                       
-
-  Label smoothing 0.6609         0.6576--0.6654   −0.006         No
-
-  Robust          0.6659         0.6622--0.6693   −0.0004        No
-  augmentation                                                   
-  (C0)                                                           
-
-  Weight decay    0.6701         0.6684--0.6713   +0.004         No
-  (Adam instead                                                  
-  of AdamW)                                                      
-  -----------------------------------------------------------------------------
+ | Removed | Macro-F1 | Seed range | Difference | Contributes |
+|---|---|---|---|---|
+| Network size (3 blocks, 32–128 filters) | 0.6125 | 0.6079–0.6150 | −0.054 | Yes |
+| Depth (1 convolution per block) | 0.6291 | 0.6256–0.6333 | −0.037 | Yes |
+| Batch normalisation | 0.6362 | 0.6288–0.6419 | −0.030 | Yes |
+| Cosine schedule and warm-up | 0.6570 | 0.6535–0.6602 | −0.009 | No (tie) |
+| 60 epochs (40 instead) | 0.6591 | 0.6512–0.6659 | −0.007 | No |
+| Global average pooling (FC-256 instead) | 0.6597 | 0.6485–0.6655 | −0.007 | No |
+| Label smoothing | 0.6609 | 0.6576–0.6654 | −0.006 | No |
+| Robust augmentation (C0) | 0.6659 | 0.6622–0.6693 | −0.0004 | No |
+| Weight decay (Adam instead of AdamW) | 0.6701 | 0.6684–0.6713 | +0.004 | No |
 
 **Decision (rule 3):** None of the Part B configurations clearly
 outperformed C3. The closest result came from removing weight decay, but
@@ -560,19 +437,12 @@ This section is intended to record how the webcam application performs
 on each laptop. The fields should be completed after the relevant checks
 have been carried out.
 
-  -------------------------------------------------------------------------------
-  Member     Laptop and Operating   Fastest    Model, ms  Detection,   Check
-             CPU cores  system      threads    per face   ms per frame 
-  ---------- ---------- ----------- ---------- ---------- ------------ ----------
-  Sasini     \[ \]      \[ \]       \[ \]      \[ \]      \[ \]        \[ \]
-
-  Hesara     \[ \]      \[ \]       \[ \]      \[ \]      \[ \]        \[ \]
-
-  Visha      \[ \]      \[ \]       \[ \]      \[ \]      \[ \]        \[ \]
-
-  Ishika     \[ \]      \[ \]       \[ \]      \[ \]      \[ \]        \[ \]
-  -------------------------------------------------------------------------------
-
+| Member | Laptop and CPU cores | Operating system | Fastest threads | Model, ms per face | Detection, ms per frame | Check |
+|---|---|---|---|---|---|---|
+| Sasini | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| Hesara | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| Visha | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| Ishika | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
 **File:** `results/tables/app_speed.csv`.
 
 ## E15 -- Live tests: plan · \[date, before the first trial\]
@@ -598,39 +468,29 @@ change the model, confidence threshold or application.
 
 Complete the tables below after carrying out the live tests.
 
-  Item                            Result
-  ------------------------------- ---------
-  Trials / testers / conditions   \[ \]
-  Mean FPS (minimum)              \[ \]
-  Top prediction correct          \[ \] %
-  Shown labels correct            \[ \] %
-  "Uncertain"                     \[ \] %
+| Item | Result |
+|---|---|
+| Trials / testers / conditions | [ ] |
+| Mean FPS (minimum) | [ ] |
+| Top prediction correct | [ ] % |
+| Shown labels correct | [ ] % |
+| "Uncertain" | [ ] % |
 
-  --------------------------------------------------------------------------
-  Expression     Trials         Correct        Uncertain      Most common
-                                                              wrong
-                                                              prediction
-  -------------- -------------- -------------- -------------- --------------
-  Angry          \[ \]          \[ \]          \[ \]          \[ \]
+| Expression | Trials | Correct | Uncertain | Most common wrong prediction |
+|---|---|---|---|---|
+| Angry | [ ] | [ ] | [ ] | [ ] |
+| Disgust | [ ] | [ ] | [ ] | [ ] |
+| Fear | [ ] | [ ] | [ ] | [ ] |
+| Happy | [ ] | [ ] | [ ] | [ ] |
+| Neutral | [ ] | [ ] | [ ] | [ ] |
+| Sad | [ ] | [ ] | [ ] | [ ] |
+| Surprise | [ ] | [ ] | [ ] | [ ] |
 
-  Disgust        \[ \]          \[ \]          \[ \]          \[ \]
-
-  Fear           \[ \]          \[ \]          \[ \]          \[ \]
-
-  Happy          \[ \]          \[ \]          \[ \]          \[ \]
-
-  Neutral        \[ \]          \[ \]          \[ \]          \[ \]
-
-  Sad            \[ \]          \[ \]          \[ \]          \[ \]
-
-  Surprise       \[ \]          \[ \]          \[ \]          \[ \]
-  --------------------------------------------------------------------------
-
-  Condition                Trials   Correct   Faces not detected
-  ------------------------ -------- --------- --------------------
-  `good_light`             \[ \]    \[ \]     \[ \]
-  `dim`                    \[ \]    \[ \]     \[ \]
-  \[optional condition\]   \[ \]    \[ \]     \[ \]
+| Condition | Trials | Correct | Faces not detected |
+|---|---|---|---|
+| `good_light` | [ ] | [ ] | [ ] |
+| `dim` | [ ] | [ ] | [ ] |
+| [optional condition] | [ ] | [ ] | [ ] |
 
 **Related files:** `results/live_tests/`, `results/tables/live_test_*`,
 `results/figures/live_test_confusion.png`.
