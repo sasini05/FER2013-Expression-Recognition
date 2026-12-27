@@ -12,7 +12,7 @@ from src.dataset import (FERDataset, compute_class_weights, get_eval_transform,
                          get_train_transform, load_norm_stats, load_split_df, split_fingerprint)
 from src.metrics import compute_metrics, per_class_metrics, top_confusions
 from src.models import build_model, count_parameters
-needs_data = pytest.mark.skip(not (DEFAULT_DATA_DIR / "train").is_dir(),
+needs_data = pytest.mark.skipif(not (DEFAULT_DATA_DIR / "train").is_dir(),
                               reason="dataset not available at data/fer2013")
 
 #  Splits (Phase 2 Outputs)
@@ -77,12 +77,12 @@ def test_class_weights_favour_rare_classes():
 # Model
 
 def test_baseline_model_from_config():
-    model = build_model(load_config("config/baseline.yaml")["model"])
+    model = build_model(load_config("configs/baseline.yaml")["model"])
     output = model(torch.randn(4, 1, IMAGE_SIZE, IMAGE_SIZE))
     assert output.shape == (4, NUM_CLASSES)
     assert count_parameters(model) > 0
 
-@pytest.mark.parameterize("options", [
+@pytest.mark.parametrize("options", [
     {"batch_norm": True, "conv_dropout": 0.25, "fc_dropout": 0.5},
     {"channels": [32, 64, 128, 256], "convs_per_block":2},
     {"channels": [64, 128, 256], "fc_units": 512},
@@ -97,13 +97,13 @@ def test_unknown_model_option_is_rejected():
 
 # Metrics
 def test_perfect_predictions_give_pefect_metrics():
-    y = np.arrange(NUM_CLASSES).repeat(5)
+    y = np.arange(NUM_CLASSES).repeat(5)
     metrics = compute_metrics(y, y)
     assert metrics["accuracy"] == 1.0 and metrics["macro_f1"] == 1.0
     assert top_confusions(y, y).empty
 
 def test_per_class_metrics_table():
-    y_true = np.arrange(NUM_CLASSES).repeat(3)
+    y_true = np.arange(NUM_CLASSES).repeat(3)
     y_pred = y_true.copy()
     y_pred[0] = 1
     table = per_class_metrics(y_true, y_pred)

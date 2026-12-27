@@ -32,6 +32,7 @@ models/*
 *.mov
 *.mkv
 captures/
+results/app_screenshots/
 
 #Secrets and credentials
 .env

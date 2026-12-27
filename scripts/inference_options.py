@@ -41,7 +41,7 @@ def main() -> None:
     parser=argparse.ArgumentParser(description="Validation only inference options")
     parser.add_argument("--experiments", nargs="+", required=True)
     parser.add_argument("--seeds", nargs="+", type=int, default=EXPERIMENT_SEEDS)
-    parser.add_argument("--run-dir", default=str(RUNS_DIR))
+    parser.add_argument("--runs-dir", default=str(RUNS_DIR))
     parser.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
     parser.add_argument("--prefix", default="stage5c")
     args=parser.parse_args()
